@@ -21,6 +21,10 @@ require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 function rosee_install()
 {
     //jeedom::getApiKey('rosee');
+    $pluginId = basename(realpath(__DIR__ . '/..'));
+    config::save('api', config::genKey(), $pluginId);
+    config::save("api::{$pluginId}::mode", 'localhost');
+    config::save("api::{$pluginId}::restricted", 1);
 
     config::save('functionality::cron5::enable', 0, 'rosee');
     config::save('functionality::cron10::enable', 0, 'rosee');
@@ -40,6 +44,10 @@ function rosee_update()
 {
     // Clef API
     //jeedom::getApiKey('rosee');
+    $pluginId = basename(realpath(__DIR__ . '/..'));
+    config::save('api', config::genKey(), $pluginId);
+    config::save("api::{$pluginId}::mode", 'localhost');
+    config::save("api::{$pluginId}::restricted", 1);
 
     $cron = cron::byClassAndFunction('rosee', 'pull');
     if (is_object($cron)) {
@@ -99,24 +107,6 @@ function rosee_update()
     foreach (eqLogic::byType('rosee') as $rosee) {
         $rosee->getInformations();
     }
-    //log::add('rosee', 'debug', '[INFO] Mise à jour Plugin');
-    // Suppression de la clé API du plugin
-    $apiKey = config::byKey('api', 'rosee', '', true);
-
-    if (!empty($apiKey)) {
-        $result = config::remove('api', 'rosee');
-
-        // Vérification réelle après suppression (lecture sans cache)
-        $verification = config::byKey('api', 'rosee', '', true);
-
-        if ($result && empty($verification)) {
-            log::add('rosee', 'info', '[UPDATE] Clé API supprimée avec succès');
-        } else {
-            log::add('rosee', 'error', '[UPDATE] Échec suppression clé API - remove=' . ($result ? 'true' : 'false') . ' - clé encore présente=' . (!empty($verification) ? 'oui' : 'non'));
-        }
-    } else {
-        log::add('rosee', 'debug', '[UPDATE] Aucune clé API présente');
-    }
 }
 
 function updateLogicalId($eqLogic, $from, $to, $_historizeRound = null, $name = null, $unite = null, $_calculValueOffset = null)
@@ -158,4 +148,8 @@ function rosee_remove()
     if (is_object($cron)) {
         $cron->remove();
     }
+    $pluginId = basename(realpath(__DIR__ . '/..'));
+    config::remove('api', $pluginId);
+    config::remove("api::{$pluginId}::mode");
+    config::remove("api::{$pluginId}::restricted");
 }
