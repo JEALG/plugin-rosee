@@ -69,9 +69,13 @@ $('#bt_autoDEL_eq').on('click', function () {
 									handleAjaxError(request, status, error);
 								},
 								success: function (data) {
-									/*if (data.state != 'ok') {
-									    return;
-									} */
+									if (data.state != 'ok') {
+										$('#div_alert').showAlert({
+											message: data.result,
+											level: 'danger'
+										});
+										return;
+									}
 									$('.eqLogicDisplayCard[data-eqLogic_id=' + $('.eqLogicAttr[data-l1key=id]').value() + ']').click();
 									$('#div_alert').showAlert({
 										message: '{{Opération réalisée avec succès}}',
