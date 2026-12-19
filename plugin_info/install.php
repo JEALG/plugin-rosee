@@ -20,7 +20,7 @@ require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 
 function rosee_install()
 {
-    jeedom::getApiKey('rosee');
+    //jeedom::getApiKey('rosee');
 
     config::save('functionality::cron5::enable', 0, 'rosee');
     config::save('functionality::cron10::enable', 0, 'rosee');
@@ -38,7 +38,7 @@ function rosee_install()
 
 function rosee_update()
 {
-    jeedom::getApiKey('rosee');
+    //jeedom::getApiKey('rosee');
     $cron = cron::byClassAndFunction('rosee', 'pull');
     if (is_object($cron)) {
         $cron->remove();
