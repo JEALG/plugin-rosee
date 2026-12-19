@@ -1,4 +1,4 @@
-name: PHP8.3/4
+name: PHP-Check 8.2-8.4
 
 on:
   push:
@@ -8,9 +8,22 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
       - name: PHP Syntax Checker (Lint)
         uses: StephaneBour/actions-php-lint@8.4
+        with:
+          dir: "."
+
+      - uses: actions/checkout@v4
+      - name: PHP Syntax Checker (Lint)
+        uses: StephaneBour/actions-php-lint@8.3
+        with:
+          dir: "."
+
+      - uses: actions/checkout@v4
+      - name: PHP Syntax Checker (Lint)
+        uses: StephaneBour/actions-php-lint@8.2
         with:
           dir: "."
