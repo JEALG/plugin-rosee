@@ -20,12 +20,14 @@ require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 
 function rosee_install()
 {
-    //jeedom::getApiKey('rosee');
+    //Clef API    
+    jeedom::getApiKey('rosee');
     $pluginId = basename(realpath(__DIR__ . '/..'));
     config::save('api', config::genKey(), $pluginId);
     config::save("api::{$pluginId}::mode", 'disable');
     config::save("api::{$pluginId}::restricted", 1);
 
+    // Config CRON
     config::save('functionality::cron5::enable', 0, 'rosee');
     config::save('functionality::cron10::enable', 0, 'rosee');
     config::save('functionality::cron15::enable', 0, 'rosee');
@@ -43,15 +45,11 @@ function rosee_install()
 function rosee_update()
 {
     // Clef API
-    //jeedom::getApiKey('rosee');
+    jeedom::getApiKey('rosee');
     $pluginId = basename(realpath(__DIR__ . '/..'));
     config::save('api', config::genKey(), $pluginId);
     config::save("api::{$pluginId}::mode", 'disable');
     config::save("api::{$pluginId}::restricted", 1);
-
-    config::remove('api', $pluginId);
-    config::remove("api::{$pluginId}::mode");
-    config::remove("api::{$pluginId}::restricted");
 
     $cron = cron::byClassAndFunction('rosee', 'pull');
     if (is_object($cron)) {
@@ -152,6 +150,7 @@ function rosee_remove()
     if (is_object($cron)) {
         $cron->remove();
     }
+    // Suppression Clef API
     $pluginId = basename(realpath(__DIR__ . '/..'));
     config::remove('api', $pluginId);
     config::remove("api::{$pluginId}::mode");
