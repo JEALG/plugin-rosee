@@ -38,7 +38,18 @@ function rosee_install()
 
 function rosee_update()
 {
+    // Clef API
     //jeedom::getApiKey('rosee');
+    // Suppression de la clé API uniquement si elle existe
+    $apiKey = config::byKey('api::rosee::key', 'core');
+
+    if (!empty($apiKey)) {
+        jeedom::removeApiKey('rosee');
+        log::add('rosee', 'info', '[UPDATE] Clé API supprimée');
+    } else {
+        log::add('rosee', 'debug', '[UPDATE] Aucune clé API à supprimer');
+    }
+
     $cron = cron::byClassAndFunction('rosee', 'pull');
     if (is_object($cron)) {
         $cron->remove();
