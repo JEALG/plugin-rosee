@@ -40,11 +40,12 @@ function rosee_update()
 {
     // Clef API
     //jeedom::getApiKey('rosee');
-    // Suppression de la clé API uniquement si elle existe
-    $apiKey = config::byKey('api::rosee::key', 'core');
+    // Vérification de l'existence de la clé API
+    $apiKey = config::byKey('api', 'rosee');
 
     if (!empty($apiKey)) {
-        jeedom::removeApiKey('rosee');
+        // Suppression de la clé API
+        config::remove('api', 'rosee');
         log::add('rosee', 'info', '[UPDATE] Clé API supprimée');
     } else {
         log::add('rosee', 'debug', '[UPDATE] Aucune clé API à supprimer');
