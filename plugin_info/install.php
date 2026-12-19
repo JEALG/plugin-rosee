@@ -40,16 +40,6 @@ function rosee_update()
 {
     // Clef API
     //jeedom::getApiKey('rosee');
-    // Vérification de l'existence de la clé API
-    $apiKey = config::byKey('api', 'rosee');
-
-    if (!empty($apiKey)) {
-        // Suppression de la clé API
-        config::remove('api', 'rosee');
-        log::add('rosee', 'info', '[UPDATE] Clé API supprimée');
-    } else {
-        log::add('rosee', 'debug', '[UPDATE] Aucune clé API à supprimer');
-    }
 
     $cron = cron::byClassAndFunction('rosee', 'pull');
     if (is_object($cron)) {
@@ -110,6 +100,23 @@ function rosee_update()
         $rosee->getInformations();
     }
     //log::add('rosee', 'debug', '[INFO] Mise à jour Plugin');
+    // Suppression de la clé API du plugin
+    $apiKey = config::byKey('api', 'rosee', '', true);
+
+    if (!empty($apiKey)) {
+        $result = config::remove('api', 'rosee');
+
+        // Vérification réelle après suppression (lecture sans cache)
+        $verification = config::byKey('api', 'rosee', '', true);
+
+        if ($result && empty($verification)) {
+            log::add('rosee', 'info', '[UPDATE] Clé API supprimée avec succès');
+        } else {
+            log::add('rosee', 'error', '[UPDATE] Échec suppression clé API - remove=' . ($result ? 'true' : 'false') . ' - clé encore présente=' . (!empty($verification) ? 'oui' : 'non'));
+        }
+    } else {
+        log::add('rosee', 'debug', '[UPDATE] Aucune clé API présente');
+    }
 }
 
 function updateLogicalId($eqLogic, $from, $to, $_historizeRound = null, $name = null, $unite = null, $_calculValueOffset = null)
