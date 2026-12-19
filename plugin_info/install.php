@@ -23,7 +23,7 @@ function rosee_install()
     //jeedom::getApiKey('rosee');
     $pluginId = basename(realpath(__DIR__ . '/..'));
     config::save('api', config::genKey(), $pluginId);
-    config::save("api::{$pluginId}::mode", 'localhost');
+    config::save("api::{$pluginId}::mode", 'disable');
     config::save("api::{$pluginId}::restricted", 1);
 
     config::save('functionality::cron5::enable', 0, 'rosee');
@@ -46,7 +46,7 @@ function rosee_update()
     //jeedom::getApiKey('rosee');
     $pluginId = basename(realpath(__DIR__ . '/..'));
     config::save('api', config::genKey(), $pluginId);
-    config::save("api::{$pluginId}::mode", 'localhost');
+    config::save("api::{$pluginId}::mode", 'disable');
     config::save("api::{$pluginId}::restricted", 1);
 
     $cron = cron::byClassAndFunction('rosee', 'pull');
