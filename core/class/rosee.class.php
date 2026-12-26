@@ -23,189 +23,201 @@ require_once dirname(__FILE__) . '/../../core/php/rosee.inc.php';
 class rosee extends eqLogic
 {
     /*     * *************************Attributs****************************** */
+    public static $_widgetPossibility = array('custom' => true);
 
-    /*     * ***********************Methode static*************************** */
+    /*     * ***********************Propre au plugin (seule partie différente dans les plugins rosee, baro et temperature)*************************** */
+    // Commandes mises à jour pour chaque type de calcul (logicalId)
+    const CALCUL_FIELDS = array(
+        'humidityabs' => array('humidityabs_m3', 'humidityrel', 'pressure', 'temperature', 'pressure_vapor', 'mixing_ratio'),
+        'givre' => array('alert_2', 'frost_point', 'humidityabs_m3', 'humidityrel', 'pressure', 'temperature', 'td', 'td_num', 'pressure_vapor', 'mixing_ratio'),
+        'rosee' => array('alert_1', 'pressure', 'rosee', 'temperature'),
+        'rosee_givre' => array('alert_1', 'alert_2', 'frost_point', 'humidityabs_m3', 'humidityrel', 'pressure', 'rosee', 'temperature', 'td', 'td_num', 'pressure_vapor', 'mixing_ratio'),
+        'tendance' => array('dPdT', 'pressure', 'td', 'td_num'),
+        'temperature' => array('alert_1', 'alert_2', 'humidex', 'humidityrel', 'temperature', 'td', 'td_num', 'wind', 'windchill')
+    );
+
+    // Commandes qui recopient les mesures de la configuration (créées et mises à jour seulement si la case de recopie est cochée)
+    const SOURCE_CMDS = array('temperature', 'humidityrel', 'pressure', 'wind');
+
+    // Réglages de l'équipement (configuration) et leur nom lisible
+    private static function configLabels()
+    {
+        return array(
+            'temperature' => __('Température', __FILE__),
+            'OffsetT' => __('Offset Température', __FILE__),
+            'humidite' => __('Humidité Relative', __FILE__),
+            'pression' => __('Pression Atmosphérique', __FILE__),
+            'wind' => __('Vitesse du Vent', __FILE__),
+            'wind_dir' => __('Direction du Vent', __FILE__),
+            'DPR' => __('Seuil de l\'Alerte Rosée', __FILE__),
+            'SHA' => __('Seuil d\'Humidité Absolue', __FILE__),
+            'PRE_SEUIL' => __('Seuil Préalerte Humidex', __FILE__),
+            'SEUIL' => __('Seuil Alerte Haute Humidex', __FILE__)
+        );
+    }
+
+    // Types de calcul (configuration type_calcul) et leur nom lisible
+    private static function calculLabels()
+    {
+        return array(
+            'humidityabs' => __('Humidité absolue', __FILE__),
+            'givre' => __('Point de Givre', __FILE__),
+            'rosee' => __('Point de Rosée', __FILE__),
+            'rosee_givre' => __('Point de Rosée et Point de Givre', __FILE__),
+            'tendance' => __('Tendance Météo', __FILE__),
+            'temperature' => __('Température ressentie', __FILE__)
+        );
+    }
+
+    // Type de calcul de l'équipement (configuration type_calcul, choisi par l'utilisateur)
+    private function calculType()
+    {
+        return (string) $this->getConfiguration('type_calcul');
+    }
+
+    // Template des commandes
+    public static function templateWidget()
+    {
+        return rosee_Template::getTemplate();
+    }
+
+    // Image de l'équipement : image du type de calcul
+    public function getImage()
+    {
+        if ($this->getConfiguration('type_calcul') != '') {
+            $filename = 'plugins/' . __CLASS__ . '/core/config/img/' . $this->getConfiguration('type_calcul') . '.png';
+            if (file_exists(__DIR__ . '/../../../../' . $filename)) {
+                return $filename;
+            }
+        }
+        return 'plugins/' . __CLASS__ . '/plugin_info/' . __CLASS__ . '_icon.png';
+    }
+
+    /*     * ***********************Logs (fonctions identiques dans les plugins rosee, baro et temperature)*************************** */
+    // Ligne ajoutée au log du plugin (log nommé comme la classe) si le niveau de log du plugin l'accepte
+    public static function logAdd($_level, $_message)
+    {
+        $levels = array('debug' => 100, 'info' => 200, 'notice' => 250, 'warning' => 300, 'error' => 400, 'alert' => 500);
+        if (($levels[strtolower((string) $_level)] ?? 400) < log::getLogLevel(__CLASS__)) {
+            return;
+        }
+        log::add(__CLASS__, $_level, (string) $_message);
+    }
+
+    // Début d'un bloc du log : ┌── Titre : nom ── (couleur : success, info, warning, danger)
+    public static function logStart($_title, $_name = '', $_color = 'success')
+    {
+        self::logAdd('debug', '┌── :fg-' . $_color . ':' . $_title . ' ::/fg: ' . $_name . ' ──');
+    }
+
+    // Ligne d'un bloc du log : | ───▶︎ texte
+    public static function logLine($_message)
+    {
+        self::logAdd('debug', '| ───▶︎ ' . $_message);
+    }
+
+    // Fin d'un bloc du log : └──
+    public static function logEnd()
+    {
+        self::logAdd('debug', '└──');
+    }
+
+    /*     * ***********************Methode static (fonctions identiques dans les plugins rosee, baro et temperature)*************************** */
+    // Commandes choisies dans les réglages d'un équipement (#id#) mais supprimées depuis
     public static function deadCmd()
     {
         $return = array();
-        foreach (eqLogic::byType('rosee') as $rosee) {
-            foreach ($rosee->getCmd() as $cmd) {
-                preg_match_all("/#([0-9]*)#/", $cmd->getConfiguration('infoName', ''), $matches);
+        $labels = self::configLabels();
+        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+            foreach (array_keys($labels) as $key) {
+                preg_match_all('/#(\d+)#/', (string) $eqLogic->getConfiguration($key), $matches);
                 foreach ($matches[1] as $cmd_id) {
-                    if (!cmd::byId(str_replace('#', '', $cmd_id))) {
-                        $return[] = array('detail' => __('rosee', __FILE__) . ' ' . $rosee->getHumanName() . ' ' . __('dans la commande', __FILE__) . ' ' . $cmd->getName(), 'help' => __('Nom Information', __FILE__), 'who' => '#' . $cmd_id . '#');
-                    }
-                }
-                preg_match_all("/#([0-9]*)#/", $cmd->getConfiguration('calcul', ''), $matches);
-                foreach ($matches[1] as $cmd_id) {
-                    if (!cmd::byId(str_replace('#', '', $cmd_id))) {
-                        $return[] = array('detail' => __('rosee', __FILE__) . ' ' . $rosee->getHumanName() . ' ' . __('dans la commande', __FILE__) . ' ' . $cmd->getName(), 'help' => __('Calcul', __FILE__), 'who' => '#' . $cmd_id . '#');
+                    if (!is_object(cmd::byId($cmd_id))) {
+                        $return[] = array('detail' => $eqLogic->getHumanName(), 'help' => $labels[$key], 'who' => '#' . $cmd_id . '#');
                     }
                 }
             }
         }
         return $return;
     }
-    //Fonction Widget
-    public static $_widgetPossibility = array('custom' => true);
 
-    //Fonction exécutée automatiquement
+    //Fonctions exécutées automatiquement
     public static function cron5()
     {
-        foreach (eqLogic::byType('rosee') as $rosee) {
-            if ($rosee->getIsEnable()) {
-                log::add('rosee', 'debug', '================= CRON 5 ==================');
-                $rosee->getInformations();
-            }
-        }
+        self::cronUpdate('5');
     }
 
     public static function cron10()
     {
-        foreach (eqLogic::byType('rosee') as $rosee) {
-            if ($rosee->getIsEnable()) {
-                log::add('rosee', 'debug', '================= CRON 10 =================');
-                $rosee->getInformations();
-            }
-        }
+        self::cronUpdate('10');
     }
 
     public static function cron15()
     {
-        foreach (eqLogic::byType('rosee') as $rosee) {
-            if ($rosee->getIsEnable()) {
-                log::add('rosee', 'debug', '================= CRON 15 =================');
-                $rosee->getInformations();
-            }
-        }
+        self::cronUpdate('15');
     }
 
     public static function cron30()
     {
-        foreach (eqLogic::byType('rosee') as $rosee) {
-            if ($rosee->getIsEnable()) {
-                log::add('rosee', 'debug', '================= CRON 30 =================');
-                $rosee->getInformations();
-            }
-        }
+        self::cronUpdate('30');
     }
 
     public static function cronHourly()
     {
-        //no both cron30 and cronHourly enabled:
-        if (config::byKey('functionality::cron30::enable', 'rosee', 0) == 1) {
-            config::save('functionality::cronHourly::enable', 0, 'rosee');
+        // Pas de cron30 et cronHourly actifs en même temps
+        if (config::byKey('functionality::cron30::enable', __CLASS__, 0) == 1) {
+            config::save('functionality::cronHourly::enable', 0, __CLASS__);
             return;
         }
-        foreach (eqLogic::byType('rosee') as $rosee) {
-            if ($rosee->getIsEnable()) {
-                log::add('rosee', 'debug', '================= CRON HEURE =================');
-                $rosee->getInformations();
-            }
-        }
+        self::cronUpdate('Hourly');
     }
-    // Template
-    public static function templateWidget()
+
+    // Mise à jour des équipements actifs : l'erreur d'un équipement (déjà ajoutée au log) n'empêche pas la mise à jour des suivants
+    private static function cronUpdate($_cron)
     {
-        return rosee_Template::getTemplate();
+        foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+            self::logAdd('debug', '================= CRON ' . $_cron . ' =================');
+            try {
+                $eqLogic->getInformations();
+            } catch (Throwable $e) {
+            }
+        }
     }
-    public function AddCommand($Name, $_logicalId, $Type = 'info', $SubType = 'binary', $Template = null, $unite = null, $generic_type = null, $IsVisible = 1, $icon = 'default', $forceLineB = 'default', $valuemin = 'default', $valuemax = 'default', $_order = null, $IsHistorized = '0', $repeatevent = false, $_iconname = null, $_calculValueOffset = null, $_historizeRound = null, $_noiconname = null)
+
+    // Informations ajoutées aux demandes d'aide sur le forum (Community) : équipements, réglages et niveau de log du plugin
+    public static function getConfigForCommunity()
     {
-
-        $Command = $this->getCmd(null, $_logicalId);
-        if (!is_object($Command)) {
-            log::add('rosee', 'debug', '│ ' . (__('Création Commande', __FILE__)) . ' : ' . $Name . ' ── ' . (__('Type / SubType', __FILE__)) . ' : '  . $Type . '/' . $SubType . ' -- LogicalID : ' . $_logicalId . ' -- Template Widget / Ligne : ' . $Template . '/' . $forceLineB . ' ── ' . (__('Type de générique', __FILE__)) . ' : ' . $generic_type . ' ── ' . (__('Icône', __FILE__)) . ' : ' . $icon . ' ── ' . (__('Min/Max', __FILE__)) . ' : ' . $valuemin . '/' . $valuemax . ' -- Calcul/Arrondi : ' . $_calculValueOffset . '/' . $_historizeRound . ' ── ' . (__('Ordre', __FILE__)) . ' : ' . $_order);
-            $Command = new roseeCmd();
-            $Command->setId(null);
-            $Command->setLogicalId($_logicalId);
-            $Command->setEqLogic_id($this->getId());
-            $Command->setName($Name);
-            $Command->setType($Type);
-            $Command->setSubType($SubType);
-
-            if ($Template != null) {
-                $Command->setTemplate('dashboard', $Template);
-                $Command->setTemplate('mobile', $Template);
-            }
-            if ($SubType == 'numeric') {
-                if ($unite != null) {
-                    $Command->setUnite($unite);
-                }
-                if ($valuemin != 'default') {
-                    $Command->setConfiguration('minValue', $valuemin);
-                }
-                if ($valuemax != 'default') {
-                    $Command->setConfiguration('maxValue', $valuemax);
+        // Détails des équipements (comme Metar) : nom, type de calcul, puis réglages renseignés (commandes avec leur nom lisible)
+        $types = self::calculLabels();
+        $infos = '<br>```<br>' . __('Détails des équipements', __FILE__) . ' :<br>';
+        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+            $type = $eqLogic->calculType();
+            $infos .= $eqLogic->getName() . ($eqLogic->getIsEnable() ? '' : ' (' . __('désactivé', __FILE__) . ')') . ' - ' . __('Type', __FILE__) . ' : ' . ($types[$type] ?? ($type === '' ? __('Aucun', __FILE__) : $type));
+            foreach (self::configLabels() as $key => $label) {
+                $value = trim((string) $eqLogic->getConfiguration($key));
+                if ($value !== '') {
+                    $infos .= ' ; ' . $label . ' [' . jeedom::toHumanReadable($value) . ']';
                 }
             }
-            $Command->setIsVisible($IsVisible);
-            $Command->setIsHistorized($IsHistorized);
-
-            if ($icon != 'default') {
-                $Command->setDisplay('icon', '<i class="' . $icon . '"></i>');
-            }
-            if ($forceLineB != 'default') {
-                $Command->setDisplay('forceReturnLineBefore', 1);
-            }
-            if ($_iconname != 'default') {
-                $Command->setDisplay('showIconAndNamedashboard', 1);
-            }
-            if ($_noiconname != null) {
-                $Command->setDisplay('showNameOndashboard', 0);
-            }
-
-            if ($_calculValueOffset != null) {
-                $Command->setConfiguration('calculValueOffset', $_calculValueOffset);
-            }
-
-            if ($_historizeRound != null) {
-                $Command->setConfiguration('historizeRound', $_historizeRound);
-            }
-            if ($generic_type != null) {
-                $Command->setGeneric_type($generic_type);
-            }
-
-            if ($repeatevent == true && $Type == 'info') {
-                $Command->setConfiguration('repeatEventManagement', 'never');
-            }
-
-            if ($_order != null) {
-                $Command->setOrder($_order);
-            }
-            $Command->save();
+            $infos .= '<br>';
         }
-
-        $createRefreshCmd = true;
-        $refresh = $this->getCmd(null, 'refresh');
-        if (!is_object($refresh)) {
-            $refresh = cmd::byEqLogicIdCmdName($this->getId(), __('Rafraichir', __FILE__));
-            if (is_object($refresh)) {
-                $createRefreshCmd = false;
-            }
-        }
-        if ($createRefreshCmd) {
-            if (!is_object($refresh)) {
-                $refresh = new roseeCmd();
-                $refresh->setLogicalId('refresh');
-                $refresh->setIsVisible(1);
-                $refresh->setName(__('Rafraichir', __FILE__));
-            }
-            $refresh->setType('action');
-            $refresh->setSubType('other');
-            $refresh->setEqLogic_id($this->getId());
-            $refresh->save();
-        }
-        return $Command;
+        // Niveau de log du plugin, "défaut" si le plugin suit le niveau général de Jeedom
+        $logConfig = config::byKey('log::level::' . __CLASS__);
+        $logDefault = is_array($logConfig) && !empty($logConfig['default']);
+        $infos .= '<br>' . __('Niveau log', __FILE__) . ' [' . log::convertLogLevel(log::getLogLevel(__CLASS__)) . ($logDefault ? ' - ' . __('défaut', __FILE__) : '') . ']<br>```';
+        return $infos;
     }
 
-    /*     * *********************Methode d'instance************************* */
+    // Unité de la vitesse du vent utilisée par le plugin : km/h si la commande est en m/s (valeur convertie) ou sans unité
+    private static function windUnit($_unit)
+    {
+        return ($_unit == '' || $_unit == 'm/s') ? 'km/h' : $_unit;
+    }
+
+    /*     * *********************Methode d'instance (fonctions identiques dans les plugins rosee, baro et temperature)************************* */
     public function refresh()
     {
-        foreach ($this->getCmd() as $cmd) {
-            $s = print_r($cmd, 1);
-            log::add('rosee', 'debug', 'refresh  cmd : ' . $s);
-            $cmd->execute();
-        }
+        $this->getInformations();
     }
 
     public function preInsert() {}
@@ -216,120 +228,33 @@ class rosee extends eqLogic
 
     public function postSave()
     {
-        //log::add('rosee', 'debug', 'Sauvegarde de l\'équipement [postSave()] : ' . $_eqName);
-        $order = 0;
-
-        /*  ********************** Calcul *************************** */
-        $calcul = $this->getConfiguration('type_calcul');
-        $td_num_min = null;
-        if ($calcul == 'tendance') {
-            $td_num_max = 5;
-            $td_num_visible = 1;
-            $td_num = 1;
-            $template_td = 'default';
-            $template_td_num = 'rosee::tendance';
-            $name_td = (__('Tendance', __FILE__));
-            $name_td_num = (__('Tendance numérique', __FILE__));
-            $_iconname_td = 1;
-            $_iconname_td_num = 1;
-        } else if ($calcul == 'temperature') {
-            /* spécifique à température */
-            $td_num_min = -7;
-            $td_num_max = 8;
-            $td_num_visible = 0;
-            $td_num = 1;
-            $template_td = 'default';
-            $template_td_num = 'core::line';
-            $name_td = (__('Message', __FILE__));
-            $name_td_num = (__('Message numérique', __FILE__));
-            $_iconname_td = 1;
-            $_iconname_td_num = null;
-            $alert1 = (__('Pré Alerte Humidex', __FILE__));
-            $alert2 = (__('Alerte Humidex', __FILE__));
-        } else {
-            $td_num_min = '0';
-            $td_num_max = 3;
-            $td_num_visible = 0;
-            $td_num = 1;
-            $template_td = 'default';
-            $template_td_num = 'core::line';
-            $name_td = (__('Message', __FILE__));
-            $name_td_num =  (__('Message numérique', __FILE__));
-            $_iconname_td = 1;
-            $_iconname_td_num = null;
-            $alert1 =  (__('Alerte rosée', __FILE__));
-            $alert2 = (__('Alerte givre', __FILE__));
-        }
-        /* Commun */
-        if ($calcul == 'rosee_givre' || $calcul == 'givre' || $calcul == 'humidityabs') {
-            $this->AddCommand((__('Humidité absolue', __FILE__)), 'humidityabs_m3', 'info', 'numeric', 'core::line', 'g/m³', 'WEATHER_HUMIDITY', 1, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-            $this->AddCommand((__('Pression de vapeur réelle', __FILE__)), 'pressure_vapor', 'info', 'numeric', 'core::line', 'Pa', 'default', 0, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-            $this->AddCommand((__('Rapport de mélange', __FILE__)), 'mixing_ratio', 'info', 'numeric', 'core::line', 'g/kg', 'default', 0, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-        }
-
-        if ($calcul == 'rosee_givre' || $calcul == 'rosee' || $calcul == 'temperature') {
-            $this->AddCommand($alert1, 'alert_1', 'info', 'binary', 'core::line', null, 'SIREN_STATE', 1, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, null, null);
-        }
-
-        if ($calcul == 'rosee_givre' || $calcul == 'rosee') {
-            $this->AddCommand((__('Point de Rosée', __FILE__)), 'rosee', 'info', 'numeric', 'core::line', '°C', 'GENERIC_INFO', 1, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-        }
-
-        if ($calcul == 'rosee_givre' || $calcul == 'givre' || $calcul == 'temperature') {
-            $this->AddCommand($alert2, 'alert_2', 'info', 'binary', 'core::line', null, 'SIREN_STATE', 1, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, null, null);
-            if ($calcul != 'temperature') {
-                $this->AddCommand((__('Point de Givrage', __FILE__)), 'frost_point', 'info', 'numeric', 'core::line', '°C', 'GENERIC_INFO', 1, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
+        $calcul = $this->calculType();
+        if ($calcul !== '') {
+            $values = array();
+            if ($calcul == 'temperature') {
+                $wind = cmd::byId(str_replace('#', '', (string) $this->getConfiguration('wind')));
+                $values['wind_unit'] = self::windUnit(is_object($wind) ? $wind->getUnite() : '');
             }
+            $this->createCommands($calcul, $values, $this->getSkippedCmds());
         }
-        if ($calcul == 'temperature') {
-            $this->AddCommand((__('Température ressentie', __FILE__)), 'windchill', 'info', 'numeric', 'core::line', '°C', 'GENERIC_INFO', '0', 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 1, null);
-            $this->AddCommand((__('Indice de Chaleur (Humidex)', __FILE__)), 'humidex', 'info', 'numeric', 'core::line', null, 'GENERIC_INFO', '0', 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 1, null);
+        if ($this->getIsEnable()) {
+            $this->getInformations();
         }
-        if ($calcul != 'humidityabs' && $calcul != null && $calcul != 'rosee') {
-            $this->AddCommand($name_td, 'td', 'info', 'string', $template_td, null, 'WEATHER_CONDITION', $td_num, 'default', 'default', 'default', 'default', $order++, '0', true, $_iconname_td, null, null, null);
-            $this->AddCommand($name_td_num, 'td_num', 'info', 'numeric', $template_td_num, null, 'GENERIC_INFO', $td_num_visible, 'default', 'default', $td_num_min, $td_num_max, $order++, '0', true, $_iconname_td_num, null, null, null);
-        }
+    }
 
-        if ($calcul != 'tendance' && $calcul != null) {
-            $this->AddCommand((__('Température', __FILE__)), 'temperature', 'info', 'numeric', 'core::line', '°C', 'WEATHER_TEMPERATURE', 0, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-        }
-        if ($calcul != 'temperature' && $calcul != null) {
-            $this->AddCommand((__('Pression Atmosphérique', __FILE__)), 'pressure', 'info', 'numeric', 'core::line', 'hPa', 'WEATHER_PRESSURE', 0, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-        }
-        if ($calcul == 'tendance') {
-            $this->AddCommand('dPdT', 'dPdT', 'info', 'numeric', 'core::line', 'hPa/h', 'GENERIC_INFO', '0', 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-        }
-        if ($calcul == 'rosee_givre' || $calcul == 'givre' || $calcul == 'humidityabs' || $calcul == 'temperature') {
-            $this->AddCommand((__('Humidité Relative', __FILE__)), 'humidityrel', 'info', 'numeric', 'core::line', '%', 'WEATHER_HUMIDITY', 0, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-        }
-        if ($calcul == 'temperature') {
-            /*  ********************** Vitesse vent *************************** */
-            $idvirt = str_replace("#", "", $this->getConfiguration('wind'));
-            $cmdvirt = cmd::byId($idvirt);
-            if (is_object($cmdvirt)) {
-
-                $wind_unite = $cmdvirt->getUnite();
-            }
-            if ($wind_unite == 'm/s') {
-                $wind_unite = 'km/h';
-            } else if ($wind_unite == '') {
-                log::add('rosee', 'debug', '| ───▶︎ :fg-warning:' . __('Aucune unité pour la vitesse du vent n\'est renseignée, le plugin va faire les calculs en utiisant l\'unité : km/h', __FILE__) . ':/fg:');
-                $wind_unite = 'km/h';
-            }
-
-            $this->AddCommand((__('Vitesse du Vent', __FILE__)), 'wind', 'info', 'numeric', 'core::line', $wind_unite, 'WEATHER_WIND_SPEED', 0, 'default', 'default', 'default', 'default', $order++, '0', true, 'default', null, 2, null);
-        }
-        if (!$this->getIsEnable()) return;
-        $this->getInformations();
+    // Commandes à ne pas créer ni mettre à jour : mesures recopiées, sauf si la case de recopie (configuration copySourceCmd) est cochée
+    private function getSkippedCmds()
+    {
+        return ($this->getConfiguration('copySourceCmd', 0) == 1) ? array() : self::SOURCE_CMDS;
     }
 
     public function preUpdate()
     {
         if (!$this->getIsEnable()) return;
-
-        if ($this->getConfiguration('type_calcul') == '') {
-            log::add('rosee', 'error', __('Configuration : Méthode de Calcul inexistant pour l\'équipement', __FILE__) . ' : ' . $this->getName() . ' ' . $this->getConfiguration('type_calcul'));
-            throw new Exception(__((__('Le champ TYPE DE CALCUL ne peut être vide pour l\'équipement : ', __FILE__)) . $this->getName(), __FILE__));
+        if (!isset(self::CALCUL_FIELDS[$this->calculType()])) {
+            $message = __('Le champ TYPE DE CALCUL ne peut être vide pour l\'équipement : ', __FILE__) . $this->getName();
+            self::logAdd('error', $message);
+            throw new Exception($message);
         }
     }
 
@@ -339,608 +264,708 @@ class rosee extends eqLogic
 
     public function postRemove() {}
 
-    public function getImage()
+    /*  ********************** Widget universel (Dashboard et mobile, fonctions identiques dans les plugins rosee, baro et temperature) *************************** */
+    // Widget du plugin si l'option "Template de widget" de l'équipement est active (configuration avancée du core : display widgetTmpl) et que le type de calcul (calculType) est connu
+    public function toHtml($_version = 'dashboard')
     {
-        if ($this->getConfiguration('type_calcul') != '') {
-            $filename = 'plugins/rosee/core/config/img/' . $this->getConfiguration('type_calcul') . '.png';
-            if (file_exists(__DIR__ . '/../../../../' . $filename)) {
-                return $filename;
+        $version = jeedom::versionAlias($_version);
+        if ($this->getDisplay('widgetTmpl', 1) != 1 || !in_array($version, array('dashboard', 'mobile'), true) || !isset(self::CALCUL_FIELDS[$this->calculType()])) {
+            return parent::toHtml($_version);
+        }
+        $replace = $this->preToHtml($_version);
+        if (!is_array($replace)) {
+            return $replace;
+        }
+        // Version du style (date du fichier) : le navigateur charge le nouveau CSS après une mise à jour
+        $replace['#meteo_css#'] = 'plugins/' . __CLASS__ . '/desktop/css/meteo_widget.css?v=' . (int) @filemtime(__DIR__ . '/../../desktop/css/meteo_widget.css');
+        $replace['#meteo_plugin#'] = __CLASS__;
+        $refresh = $this->getCmd('action', 'refresh');
+        $replace['#refresh_id#'] = is_object($refresh) ? $refresh->getId() : '';
+        // Données du widget en JSON (# remplacé : pas de confusion avec les #clés# des templates)
+        $data = str_replace('#', '\\u0023', json_encode($this->widgetData($version), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $replace['#meteo_data#'] = htmlspecialchars($data, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $version, 'eqLogic_meteo', __CLASS__)));
+    }
+
+    // Données du widget : en-tête (type de calcul, icône de la tendance), mesures choisies dans la configuration (sauf seuils et offset), résultats visibles
+    private function widgetData($_version)
+    {
+        $calcul = $this->calculType();
+        $labels = self::configLabels();
+        $calculs = self::calculLabels();
+        // Référence d'une info : id, valeur, hist (historisée : clic sur la valeur = fenêtre Historique du core)
+        $ref = function ($_cmd) {
+            $ref = array('id' => $_cmd->getId(), 'value' => trim((string) $_cmd->execCmd()));
+            if ($_cmd->getIsHistorized() == 1) {
+                $ref['hist'] = 1;
+            }
+            return $ref;
+        };
+        // Ligne : libellé, icône, valeur (binaire : Oui / Non ; numérique : arrondi de l'historique, 2 décimales par défaut), statistiques
+        $item = function ($_cmd, $_label, $_icon) use ($ref, $_version) {
+            $item = array('label' => $_label, 'icon' => $_icon, 'ref' => $ref($_cmd), 'unit' => $_cmd->getUnite(), 'stats' => self::widgetStats($_cmd, $_version), 'trend' => self::widgetTrend($_cmd));
+            if ($_cmd->getSubType() == 'binary') {
+                $item['binary'] = 1;
+            } elseif ($_cmd->getSubType() == 'numeric') {
+                $round = $_cmd->getConfiguration('historizeRound', '');
+                $item['round'] = is_numeric($round) ? (int) $round : 2;
+            }
+            return $item;
+        };
+        // Mesures : commandes choisies dans la configuration (température, humidité, pression, vent) utilisées par le type de calcul
+        $sources = array(
+            'temperature' => array('fas fa-thermometer-half', $calcul != 'tendance'),
+            'humidite' => array('fas fa-tint', $calcul != 'tendance'),
+            'pression' => array('fas fa-tachometer-alt', $calcul != 'temperature'),
+            'wind' => array('fas fa-wind', $calcul == 'temperature')
+        );
+        $measures = array();
+        foreach ($sources as $key => $source) {
+            if (!$source[1]) {
+                continue;
+            }
+            $cmd = cmd::byId(str_replace('#', '', (string) $this->getConfiguration($key)));
+            if (is_object($cmd)) {
+                $measure = $item($cmd, $labels[$key], $source[0]);
+                // Direction du vent (facultative, uniquement pour le widget) : boussole à la place de l'icône du vent
+                $dirCmd = ($key == 'wind') ? cmd::byId(str_replace('#', '', (string) $this->getConfiguration('wind_dir'))) : null;
+                if (is_object($dirCmd)) {
+                    $measure['dir'] = $ref($dirCmd);
+                    $measure['dirLabel'] = $labels['wind_dir'];
+                }
+                $measures[] = $measure;
+            } elseif ($key == 'pression' && $calcul != 'tendance') {
+                $measures[] = array('label' => $labels[$key], 'icon' => $source[0], 'text' => '1013.25 hPa (' . __('valeur par défaut', __FILE__) . ')');
             }
         }
-        return 'plugins/rosee/plugin_info/rosee_icon.png';
+        // Résultats : infos visibles de l'équipement mises à jour par le type de calcul (sauf mesures recopiées), dans l'ordre des commandes
+        $icons = array(
+            'alert_1' => 'fas fa-bell', 'alert_2' => 'fas fa-bell', 'rosee' => 'fas fa-tint', 'frost_point' => 'far fa-snowflake',
+            'humidityabs_m3' => 'fas fa-water', 'pressure_vapor' => 'fas fa-cloud', 'mixing_ratio' => 'fas fa-flask',
+            'windchill' => 'fas fa-temperature-low', 'humidex' => 'fas fa-temperature-high', 'td' => 'fas fa-comment', 'td_num' => 'fas fa-hashtag', 'dPdT' => 'fas fa-chart-line'
+        );
+        // En-tête météo : grande icône du type de calcul (icône de la tendance pour le calcul Tendance), valeurs principales (affichées même si la commande est masquée) et message
+        $heroes = array(
+            'rosee' => array('fas fa-tint', array('rosee')),
+            'rosee_givre' => array('fas fa-tint', array('rosee')),
+            'givre' => array('far fa-snowflake', array('frost_point')),
+            'humidityabs' => array('fas fa-water', array('humidityabs_m3')),
+            'temperature' => array('fas fa-thermometer-half', array('windchill', 'humidex')),
+            'tendance' => array('fas fa-tachometer-alt', array('dPdT'))
+        );
+        $head = array('label' => $calculs[$calcul] ?? $calcul, 'calcul' => $calcul, 'icon' => $heroes[$calcul][0]);
+        // Image animée du type de calcul (core/template/img/animate : <calcul>.svg thème clair, <calcul>_dark.svg thème sombre) ; sinon icône
+        if (file_exists(__DIR__ . '/../template/img/animate/' . $calcul . '.svg')) {
+            $head['art'] = 'plugins/' . __CLASS__ . '/core/template/img/animate/' . $calcul;
+        }
+        $alerts = array();
+        $tiles = array();
+        $cmds = $this->getCmd('info');
+        usort($cmds, function ($a, $b) {
+            return (int) $a->getOrder() - (int) $b->getOrder();
+        });
+        $head['mains'] = array();
+        foreach ($cmds as $cmd) {
+            $logicalId = $cmd->getLogicalId();
+            if (in_array($logicalId, self::SOURCE_CMDS, true) || !in_array($logicalId, self::CALCUL_FIELDS[$calcul], true)) {
+                continue;
+            }
+            // Valeurs principales, et échelle de confort (message numérique -7 à 8) de la température ressentie : affichées même si la commande est masquée
+            if (in_array($logicalId, $heroes[$calcul][1], true)) {
+                $head['mains'][] = $item($cmd, $cmd->getName(), '');
+                continue;
+            }
+            if ($calcul == 'temperature' && $logicalId == 'td_num') {
+                $head['scale'] = array('ref' => $ref($cmd), 'min' => -7, 'max' => 8);
+                continue;
+            }
+            if ($cmd->getIsVisible() != 1) {
+                continue;
+            }
+            if ($calcul == 'tendance' && $logicalId == 'td_num') {
+                // Tendance numérique : icône de l'en-tête (thème clair ou sombre)
+                $head['tendance'] = $ref($cmd);
+                $head['img'] = 'plugins/' . __CLASS__ . '/core/template/img/tendance_';
+                $head['texts'] = self::tendanceTexts(); // textes 0 à 5
+            } elseif ($logicalId == 'td') {
+                $head['message'] = $item($cmd, $cmd->getName(), '');
+            } elseif ($cmd->getSubType() == 'binary') {
+                // Alerte : icône du phénomène, niveau warning (préalerte Humidex, orange) ou danger (rouge)
+                $alert = $item($cmd, $cmd->getName(), '');
+                if ($calcul == 'temperature') {
+                    $alert['icon'] = ($logicalId == 'alert_1') ? 'fas fa-thermometer-three-quarters' : 'fas fa-temperature-high';
+                    $alert['level'] = ($logicalId == 'alert_1') ? 'warning' : 'danger';
+                } else {
+                    $alert['icon'] = ($logicalId == 'alert_1') ? 'fas fa-tint' : 'far fa-snowflake';
+                    $alert['level'] = ($logicalId == 'alert_1') ? 'info' : 'frost';
+                }
+                $alerts[] = $alert;
+            } else {
+                $tiles[] = $item($cmd, $cmd->getName(), $icons[$logicalId] ?? 'fas fa-info-circle');
+            }
+        }
+        return array(
+            'head' => $head,
+            // Mesures sur une ligne (icône et valeur), alertes en pastilles, autres résultats en tuiles
+            'measures' => $measures,
+            'alerts' => $alerts,
+            'tiles' => $tiles,
+            'txt' => array(
+                'stats' => __('Minimum | Moyenne | Maximum sur %s h', __FILE__),
+                'yes' => __('Oui', __FILE__),
+                'no' => __('Non', __FILE__),
+                'alertOn' => __('Alerte en cours', __FILE__),
+                'alertOff' => __('Pas d\'alerte', __FILE__),
+                'cold' => __('Froid', __FILE__),
+                'hot' => __('Chaud', __FILE__),
+                'trendUp' => __('En hausse', __FILE__),
+                'trendDown' => __('En baisse', __FILE__),
+                'trendStable' => __('Stable', __FILE__),
+                'dirs' => __('N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO', __FILE__)
+            )
+        );
+    }
+
+    // Statistiques d'une info numérique historisée (min | moyenne | max sur la période de calcul du core, tendance), mêmes conditions que les widgets du core :
+    // option "Afficher statistiques sur les widgets" de Jeedom et case "Afficher les statistiques" de la commande (Dashboard ou Mobile)
+    private static function widgetStats($_cmd, $_version)
+    {
+        if (config::byKey('displayStatsWidget') != 1 || $_cmd->getIsHistorized() != 1 || $_cmd->getSubType() != 'numeric' || $_cmd->getDisplay('showStatsOn' . $_version, 1) != 1) {
+            return null;
+        }
+        $hours = (int) config::byKey('historyCalculPeriod');
+        $statistique = $_cmd->getStatistique(date('Y-m-d H:i:s', strtotime('-' . $hours . ' hour')), date('Y-m-d H:i:s'));
+        // Pas d'historique sur la période : valeur actuelle partout (comme le core)
+        if (empty($statistique['min']) && empty($statistique['avg']) && empty($statistique['max'])) {
+            $statistique = array_fill_keys(array('min', 'avg', 'max'), floatval($_cmd->execCmd()));
+        }
+        return array('min' => round(floatval($statistique['min']), 1), 'avg' => round(floatval($statistique['avg']), 1), 'max' => round(floatval($statistique['max']), 1), 'hours' => $hours);
+    }
+
+    // Tendance d'une info numérique historisée (petite icône après la valeur) : période et seuils de tendance du core, monte, descend ou stable ; null sinon
+    private static function widgetTrend($_cmd)
+    {
+        if ($_cmd->getIsHistorized() != 1 || $_cmd->getSubType() != 'numeric') {
+            return null;
+        }
+        $tendance = $_cmd->getTendance(date('Y-m-d H:i:s', strtotime('-' . (int) config::byKey('historyCalculTendance') . ' hour')), date('Y-m-d H:i:s'));
+        if ($tendance > config::byKey('historyCalculTendanceThresholddMax')) {
+            return array('icon' => 'fas fa-arrow-up', 'up' => 1);
+        }
+        if ($tendance < config::byKey('historyCalculTendanceThresholddMin')) {
+            return array('icon' => 'fas fa-arrow-down', 'down' => 1);
+        }
+        return array('icon' => 'fas fa-minus');
+    }
+
+    /*  ********************** Création des commandes (fonctions identiques dans les plugins rosee, baro et temperature) *************************** */
+    // Crée les commandes du fichier core/config/json/cmd/<plugin>.json prévues pour le type de calcul $_calcul, dans l'ordre du fichier.
+    // $_values : %clé% du fichier remplacé par la valeur ; $_skip : logicalId des commandes à ne pas créer.
+    // Création seulement : une commande existante (réglages de l'utilisateur) n'est pas modifiée.
+    public function createCommands($_calcul, $_values = array(), $_skip = array())
+    {
+        $path = dirname(__DIR__) . '/config/json/cmd/' . __CLASS__ . '.json';
+        $content = translate::exec((string) @file_get_contents($path), $path);
+        foreach ($_values as $key => $value) {
+            $content = str_replace('%' . $key . '%', substr(json_encode((string) $value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1), $content);
+        }
+        // Commentaires (lignes //) puis virgules en fin de liste retirés : JSON standard
+        $json = json_decode(preg_replace('/,(\s*[}\]])/', '$1', preg_replace('#^\s*//.*$#m', '', $content)), true);
+        if (!is_array($json) || !isset($json['commands']) || !is_array($json['commands'])) {
+            self::logAdd('error', __('Fichier de description des commandes illisible', __FILE__) . ' : core/config/json/cmd/' . __CLASS__ . '.json');
+            return;
+        }
+        $started = false;
+        $order = 0;
+        foreach ($json['commands'] as $command) {
+            $plugin = (isset($command[__CLASS__]) && is_array($command[__CLASS__])) ? $command[__CLASS__] : array();
+            if (!in_array($_calcul, $plugin['calculs'] ?? array(), true)) {
+                continue;
+            }
+            if (isset($plugin['variant_cmd'][$_calcul]) && is_array($plugin['variant_cmd'][$_calcul])) {
+                $command = array_replace_recursive($command, $plugin['variant_cmd'][$_calcul]);
+            }
+            $currentOrder = $order++;
+            if (empty($command['logicalId']) || in_array($command['logicalId'], $_skip, true) || is_object($this->getCmd(null, $command['logicalId']))) {
+                continue;
+            }
+            if (!$started) {
+                self::logStart(__('Création des commandes', __FILE__), $this->getName(), 'info');
+                $started = true;
+            }
+            $this->createCmd($command, $currentOrder);
+        }
+        if ($this->createRefreshCmd($started)) {
+            $started = true;
+        }
+        if ($started) {
+            self::logEnd();
+        }
+    }
+
+    // Crée une commande décrite dans le fichier JSON (clés du fichier : voir son en-tête)
+    private function createCmd($_command, $_order)
+    {
+        // Valeur absente ou vide : null (réglage par défaut de Jeedom)
+        $get = function ($_src, $_key) {
+            return (is_array($_src) && isset($_src[$_key]) && $_src[$_key] !== '') ? $_src[$_key] : null;
+        };
+        $display = $_command['display'] ?? array();
+        $config = $_command['configuration'] ?? array();
+        $class = __CLASS__ . 'Cmd';
+        $cmd = new $class();
+        $cmd->setEqLogic_id($this->getId());
+        $cmd->setLogicalId($_command['logicalId']);
+        $cmd->setName($get($_command, 'name') ?? $_command['logicalId']);
+        $cmd->setType($get($_command, 'type') ?? 'info');
+        $cmd->setSubType($get($_command, 'subtype') ?? 'binary');
+        $template = $get($_command, 'template');
+        if ($template !== null) {
+            $cmd->setTemplate('dashboard', $template);
+            $cmd->setTemplate('mobile', $template);
+        }
+        if (in_array($cmd->getSubType(), array('numeric', 'slider'), true)) {
+            if ($get($_command, 'unit') !== null) {
+                $cmd->setUnite($_command['unit']);
+            }
+            if ($get($config, 'min') !== null) {
+                $cmd->setConfiguration('minValue', $config['min']);
+            }
+            if ($get($config, 'max') !== null) {
+                $cmd->setConfiguration('maxValue', $config['max']);
+            }
+        }
+        $cmd->setIsVisible(($_command['visible'] ?? true) ? 1 : 0);
+        $cmd->setIsHistorized(!empty($_command['historized']) ? 1 : 0);
+        if ($get($display, 'icon') !== null) {
+            $cmd->setDisplay('icon', '<i class="' . $display['icon'] . '"></i>');
+        }
+        if (!empty($display['lineBefore'])) {
+            $cmd->setDisplay('forceReturnLineBefore', 1);
+        }
+        if (!empty($display['iconName'])) {
+            $cmd->setDisplay('showIconAndNamedashboard', 1);
+        }
+        if (!empty($display['hideName'])) {
+            $cmd->setDisplay('showNameOndashboard', 0);
+        }
+        // Statistiques (case "Afficher les statistiques", Dashboard et mobile) : commande historisée seulement (sinon remises à 0 par le core)
+        if (!empty($display['stats']) && $cmd->getIsHistorized() == 1) {
+            $cmd->setDisplay('showStatsOndashboard', 1);
+            $cmd->setDisplay('showStatsOnmobile', 1);
+        }
+        if ($get($config, 'calcul') !== null) {
+            $cmd->setConfiguration('calculValueOffset', $config['calcul']);
+        }
+        if ($get($config, 'historizeRound') !== null) {
+            $cmd->setConfiguration('historizeRound', $config['historizeRound']);
+        }
+        if ($get($_command, 'generic_type') !== null) {
+            $cmd->setGeneric_type($_command['generic_type']);
+        }
+        if (!empty($config['repeat']) && $cmd->getType() == 'info') {
+            $cmd->setConfiguration('repeatEventManagement', 'never');
+        }
+        $cmd->setOrder($_order);
+        $cmd->save();
+        self::logAdd('debug', '| :fg-info:' . __('Création Commande', __FILE__) . ' : :/fg:' . $cmd->getName() . ' ── ' . __('Type / SubType', __FILE__) . ' : ' . $cmd->getType() . '/' . $cmd->getSubType() . ' ── LogicalID : ' . $cmd->getLogicalId() . ' ── Template : ' . $template . ' ── ' . __('Type de générique', __FILE__) . ' : ' . $cmd->getGeneric_type() . ' ── ' . __('Ordre', __FILE__) . ' : ' . $_order);
+    }
+
+    // Commande Rafraichir, créée une seule fois (une ancienne commande nommée Rafraichir, sans logicalId, est conservée)
+    // Renvoie true si la commande a été créée ; $_started : bloc de log déjà ouvert
+    private function createRefreshCmd($_started)
+    {
+        if (is_object($this->getCmd(null, 'refresh')) || is_object(cmd::byEqLogicIdCmdName($this->getId(), __('Rafraichir', __FILE__)))) {
+            return false;
+        }
+        if (!$_started) {
+            self::logStart(__('Création des commandes', __FILE__), $this->getName(), 'info');
+        }
+        $class = __CLASS__ . 'Cmd';
+        $refresh = new $class();
+        $refresh->setEqLogic_id($this->getId());
+        $refresh->setLogicalId('refresh');
+        $refresh->setName(__('Rafraichir', __FILE__));
+        $refresh->setType('action');
+        $refresh->setSubType('other');
+        $refresh->setIsVisible(1);
+        $refresh->save();
+        self::logAdd('debug', '| :fg-info:' . __('Création Commande', __FILE__) . ' : :/fg:' . $refresh->getName() . ' ── ' . __('Type / SubType', __FILE__) . ' : action/other ── LogicalID : refresh');
+        return true;
+    }
+
+    /*  ********************** Lecture de la configuration (fonctions identiques dans les plugins rosee, baro et temperature) *************************** */
+    // Valeur de la commande source choisie dans le réglage $_key (température, humidité...), en nombre.
+    // Aucune commande : exception si le réglage est obligatoire, sinon null. $_cmd reçoit la commande source.
+    private function getSourceValue($_key, $_label, $_unit = '', $_required = true, &$_cmd = null)
+    {
+        $_cmd = cmd::byId(str_replace('#', '', (string) $this->getConfiguration($_key)));
+        if (!is_object($_cmd)) {
+            if (!$_required) {
+                return null;
+            }
+            throw new Exception(__('Configuration :', __FILE__) . ' ' . __('Le champ', __FILE__) . ' ' . $_label . ' ' . __('ne peut être vide', __FILE__) . ' [' . $this->getName() . ']');
+        }
+        $value = $_cmd->execCmd();
+        if ($value === '' || $value === null) {
+            throw new Exception(__('La valeur :', __FILE__) . ' ' . $_label . ' (' . $_cmd->getName() . ') ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('ne peut être vide', __FILE__));
+        }
+        if (!is_numeric($value)) {
+            throw new Exception(__('La valeur :', __FILE__) . ' ' . $_label . ' (' . $_cmd->getName() . ') ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('doit être un nombre', __FILE__) . ' : ' . $value);
+        }
+        self::logLine($_label . ' (' . $_cmd->getName() . ') : ' . $value . ' ' . ($_unit !== '' ? $_unit : $_cmd->getUnite()));
+        return (float) $value;
+    }
+
+    // Valeur numérique du réglage $_key (seuil, offset), $_default si le réglage est vide ou n'est pas un nombre
+    private function getConfigNumber($_key, $_default, $_label, $_unit = '')
+    {
+        $value = str_replace(',', '.', trim((string) $this->getConfiguration($_key)));
+        if (!is_numeric($value)) {
+            self::logLine($_label . ' : ' . $_default . ' ' . $_unit . ' (' . __('valeur par défaut', __FILE__) . ')');
+            return $_default;
+        }
+        self::logLine($_label . ' : ' . $value . ' ' . $_unit);
+        return (float) $value;
     }
 
     /*  **********************Getteur Setteur*************************** */
+    // Calcul et mise à jour des commandes de l'équipement ; une erreur est ajoutée au log puis renvoyée (message affiché à l'utilisateur)
     public function getInformations()
     {
         if (!$this->getIsEnable()) return;
-        log::add('rosee', 'debug', '┌── :fg-success:' . __('Mise à jour', __FILE__) . ' ::/fg: '  . $this->getName() . ' (' . $this->getHumanName() . ') ──');
-
-        /*  ********************** Calcul *************************** */
-        $calcul = $this->getConfiguration('type_calcul');
-        if ($calcul === '') {
-            log::add('rosee', 'error', (__('Configuration : Méthode de Calcul inexistant pour l\'équipement :', __FILE__)) . $this->getName() . ' ' . $this->getConfiguration('type_calcul'));
-            throw new Exception(__((__('Le champ TYPE DE CALCUL ne peut être vide pour l\'équipement : ', __FILE__)) . $this->getName(), __FILE__));
-        } else {
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Méthode de calcul', __FILE__) . ' : ' . $calcul);
+        try {
+            $this->updateValues();
+        } catch (Throwable $e) {
+            self::logAdd('error', $e->getMessage());
+            throw $e;
         }
-
-        /*  ********************** TEMPERATURE *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        $idvirt = str_replace("#", "", $this->getConfiguration('temperature'));
-        $cmdvirt = cmd::byId($idvirt);
-        if (is_object($cmdvirt)) {
-            $temperature = $cmdvirt->execCmd();
-            if ($temperature === '') {
-                log::add('rosee', 'error', (__('La valeur :', __FILE__)) . ' ' . (__('Température', __FILE__)) . ' (' . $cmdvirt->getName() .  ')' . ' ' . (__('pour l\'équipement', __FILE__)) . ' [' . $this->getName() . '] ' . (__('ne peut être vide', __FILE__)));
-                throw new Exception((__('La valeur :', __FILE__)) . ' ' . (__('Température', __FILE__)) . ' (' . $cmdvirt->getName() .  ')' . ' ' . (__('pour l\'équipement', __FILE__)) . ' [' . $this->getName() . '] ' . (__('ne peut être vide', __FILE__)));
-            } else {
-                log::add('rosee', 'debug', '| ───▶︎ ' . __('Température', __FILE__) . ' : ' . $temperature . ' °C');
-            }
-        } else {
-            if ($calcul != 'tendance') {
-                log::add('rosee', 'error', (__('Configuration :', __FILE__)) . ' ' . (__('Le champ TEMPERATURE', __FILE__))  . ' ' . (__('ne peut être vide', __FILE__)) . ' ['  . $this->getName() . ']');
-                throw new Exception(__((__('Le champ TEMPERATURE', __FILE__)) . ' ' . (__('ne peut être vide', __FILE__)) . ' ['  . $this->getName(), __FILE__) . ']');
-            }
-        }
-
-        /*  ********************** Offset Température *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        if ($calcul != 'tendance') {
-            $OffsetT = $this->getConfiguration('OffsetT');
-            if ($OffsetT === '') {
-                $OffsetT = 0;
-            } else {
-                $temperature = $temperature + $OffsetT;
-            }
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Température avec Offset', __FILE__) . ' : ' .  $temperature . ' °C' . ' - ' . __('Offset Température', __FILE__) . ' : ' . $OffsetT . ' °C');
-        }
-        /*  ********************** VENT *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        if ($calcul == 'temperature') {
-            $idvirt = str_replace("#", "", $this->getConfiguration('wind'));
-            $cmdvirt = cmd::byId($idvirt);
-            if (is_object($cmdvirt)) {
-                $wind = $cmdvirt->execCmd();
-                $wind_unite = $cmdvirt->getUnite();
-                if ($wind === '') {
-                    log::add('rosee', 'error', __('La valeur :', __FILE__) . ' ' . __('Vitesse du Vent', __FILE__) . ' (' . $cmdvirt->getName() .  ')' . ' ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('ne peut être vide', __FILE__));
-                    throw new Exception((__('La valeur :', __FILE__)) . ' ' . __('Vitesse du Vent', __FILE__) . ' (' . $cmdvirt->getName() .  ')' . ' ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('ne peut être vide', __FILE__));
-                }
-            } else {
-                log::add('rosee', 'error', (__('Configuration :', __FILE__)) . ' ' . (__('Le champ VITESSE DU VENT', __FILE__))  . ' ' . (__('ne peut être vide', __FILE__)) . ' ['  . $this->getName() . ']');
-                throw new Exception(__((__('Le champ VITESSE DU VENT', __FILE__)) . ' ' . (__('ne peut être vide', __FILE__)) . ' ['  . $this->getName(), __FILE__) . ']');
-            }
-            if ($wind_unite == '') {
-                log::add('rosee', 'debug', '| ───▶︎ :fg-warning:' . __('Aucune unité pour la vitesse du vent n\'est renseignée, le plugin va faire les calculs en utiisant l\'unité : km/h', __FILE__) . ':/fg:');
-                $wind_unite = 'km/h';
-            } else if ($wind_unite == 'm/s') {
-                log::add('rosee', 'debug', '| ───▶︎ ' . __('La vitesse du vent sélectionnée est en m/s, le plugin va convertir en km/h', __FILE__));
-                $wind = $wind * 3.6;
-                $wind_unite = 'km/h';
-            }
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Vent', __FILE__) . ' : ' . $wind . ' ' . $wind_unite);
-        }
-
-        /*  ********************** Seuil Préalerte Humidex *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        if ($calcul === 'temperature') {
-            $pre_seuil = $this->getConfiguration('PRE_SEUIL');
-            $msg_log_pre_seuil = __('Seuil Préalerte Humidex', __FILE__);
-            if ($pre_seuil === '') {
-                $pre_seuil = 30;
-                $msg_log_pre_seuil =  __('Aucun Seuil Préalerte Humidex de saisie, valeur par défaut', __FILE__);
-            }
-            log::add('rosee', 'debug', '| ───▶︎ ' . $msg_log_pre_seuil . ' : ' .  $pre_seuil . ' °C');
-        }
-        /*  ********************** Seuil Alerte Humidex*************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        if ($calcul === 'temperature') {
-            $seuil = $this->getConfiguration('SEUIL');
-            $msg_log_seuil = __('Seuil Alerte Humidex', __FILE__);
-            if ($seuil === '') {
-                $seuil = 40;
-                $msg_log_seuil =  __('Aucun Seuil Alerte Humidex de saisie, valeur par défaut', __FILE__);
-            }
-            log::add('rosee', 'debug', '| ───▶︎ ' . $msg_log_seuil . ' : ' .  $seuil . ' °C');
-        }
-
-        /*  ********************** PRESSION *************************** => VALABLE AUSSI POUR LE PLUGIN BARO/ROSEE*/
-        if ($calcul != 'temperature') {
-            $pressure = $this->getConfiguration('pression');
-            if ($pressure === '' && $calcul != 'tendance') { //valeur par défaut de la pression atmosphérique : 1013.25 hPa
-                $pressure = 1013.25;
-                log::add('rosee', 'debug', '| ───▶︎ ' . __('Pression atmosphérique aucun équipement sélectionné, valeur par défaut', __FILE__) . ' : ' .  $pressure . ' hPa');
-            } else {
-                $pressureID = str_replace("#", "", $this->getConfiguration('pression'));
-                $cmdvirt = cmd::byId($pressureID);
-                if (is_object($cmdvirt)) {
-                    $pressure = $cmdvirt->execCmd();
-                    $pressureHISTO = $cmdvirt->getIsHistorized($pressureID);
-                    if ($pressure === '') {
-                        log::add('rosee', 'error', (__('La valeur :', __FILE__)) . ' ' . __('Pression atmosphérique', __FILE__) . ' (' . $cmdvirt->getName() .  ')' . ' ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('ne peut être vide', __FILE__));
-                        throw new Exception((__('La valeur :', __FILE__)) . ' ' . __('Pression atmosphérique', __FILE__) . ' (' . $cmdvirt->getName() .  ')' . ' ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('ne peut être vide', __FILE__));
-                    } else {
-                        $log_msg = __('L\'historique de la commande', __FILE__) . ' ';
-                        $log_msg .= $cmdvirt->getName();
-                        $log_msg .= ' ' . __('doit être activé', __FILE__);
-                        if ($pressureHISTO != 1) {
-                            log::add('rosee', 'debug', '| ───▶︎ [ALERT] ' . $log_msg . ' : ' . $pressureHISTO);
-                            message::add('Plugin Rosée - Givre - Tendance', $this->getName() . ' : ' . $log_msg);
-                        } else {
-                            log::add('rosee', 'debug', '| ───▶︎ ' . __('Pression atmosphérique', __FILE__) . ' (' . $cmdvirt->getName() . ') : ' . $pressure . ' hPa');
-                            log::add('rosee', 'debug', '|  └───▶︎ :fg-success:' . __('L\'historique de la commande', __FILE__) . ':/fg: ' . $cmdvirt->getName() . ':fg-success: ' . __('est bien activé', __FILE__) . ':/fg:');
-                        }
-                    }
-                } else {
-                    log::add('rosee', 'error', (__('Configuration :', __FILE__)) . ' ' . __('Le champ PRESSION ATMOSPHÉRIQUE', __FILE__)  . ' ' . (__('ne peut être vide', __FILE__)) . ' ['  . $this->getName() . ']');
-                    throw new Exception(__((__('Le champ PRESSION ATMOSPHÉRIQUE', __FILE__)) . ' ' . __('ne peut être vide', __FILE__) . ' ['  . $this->getName(), __FILE__) . ']');
-                }
-            }
-        }
-        /*  ********************** HUMIDITE *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        $idvirt = str_replace("#", "", $this->getConfiguration('humidite'));
-        $cmdvirt = cmd::byId($idvirt);
-        if (is_object($cmdvirt)) {
-            $humidity = $cmdvirt->execCmd();
-            if ($humidity === '') {
-                log::add('rosee', 'error', (__('La valeur :', __FILE__)) . ' ' . (__('Humidité Relative', __FILE__)) . ' (' . $cmdvirt->getName() .  ')' . ' ' . (__('pour l\'équipement', __FILE__)) . ' [' . $this->getName() . '] ' . (__('ne peut être vide', __FILE__)));
-                throw new Exception((__('La valeur :', __FILE__)) . ' ' . (__('Humidité Relative', __FILE__)) . ' (' . $cmdvirt->getName() .  ')' . ' ' . (__('pour l\'équipement', __FILE__)) . ' [' . $this->getName() . '] ' . (__('ne peut être vide', __FILE__)));
-            } else {
-                log::add('rosee', 'debug', '| ───▶︎ ' . __('Humidité Relative', __FILE__) . ' : ' . $humidity . ' %');
-            }
-        } else {
-            if ($calcul != 'tendance') {
-                log::add('rosee', 'error', (__('Configuration :', __FILE__)) . ' ' . (__('Le champ HUMIDITÉ RELATIVE', __FILE__))  . ' ' . (__('ne peut être vide', __FILE__)) . ' ['  . $this->getName() . ']');
-                throw new Exception(__((__('Le champ HUMIDITÉ RELATIVE', __FILE__)) . ' ' . (__('ne peut être vide', __FILE__)) . ' ['  . $this->getName(), __FILE__) . ']');
-            }
-        }
-
-
-        /*  ********************** SEUIL D'ALERTE ROSEE *************************** */
-        if ($calcul === 'rosee' || $calcul == 'rosee_givre' || $calcul == 'givre') {
-            $dpr = $this->getConfiguration('DPR');
-            if ($dpr == '') {
-                $dpr = 2.0;
-            }
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Seuil DPR', __FILE__) . ' : ' . $dpr . ' °C');
-        }
-
-        /*  ********************** SEUIL D'HUMIDITE ABSOLUE ***************************  */
-        if ($calcul == 'givre' || $calcul == 'rosee_givre') {
-            $SHA = $this->getConfiguration('SHA');
-            if ($SHA == '') {
-                $SHA = 2.8;
-            }
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Seuil d\'Humidité Absolue', __FILE__) . ' : ' . $SHA . '');
-        }
-        log::add('rosee', 'debug', '└──');
-
-        /*  ********************** Conversion (si Besoin) *************************** */
-
-        /*  ********************** Calcul de l'humidité absolue *************************** */
-        if ($calcul == 'rosee_givre' || $calcul == 'givre' || $calcul == 'humidityabs') {
-            log::add('rosee', 'debug', '┌── :fg-warning:' . __('Calcul de l\'humidité absolue', __FILE__) . ' ::/fg: '  . $this->getName() . ' ──');
-            $humidity_result = rosee::getHumidity($temperature, $humidity, $pressure);
-            $humidityabs_m3 = $humidity_result['humidityabs_m3'];
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Humidité Absolue', __FILE__) . ' : ' . $humidityabs_m3 . ' g/m³');
-            $pressure_vapor_pa = $humidity_result['pressure_vapor'];
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Pression de vapeur réelle', __FILE__) . ' : ' . $pressure_vapor_pa . ' Pa');
-            $mixing_ratio = $humidity_result['mixing_ratio'];
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Rapport de mélange', __FILE__) . ' : ' . $mixing_ratio . ' g/Kg');
-            log::add('rosee', 'debug', '└──');
-        }
-
-        /*  ********************** Calcul de la tendance *************************** => VALABLE AUSSI POUR LE PLUGIN BARO/ROSEE*/
-        if ($calcul == 'tendance') {
-            log::add('rosee', 'debug', '┌── :fg-warning:' . __('Calcul de la tendance', __FILE__) . ' ::/fg: '  . $this->getName() . ' ──');
-            $va_result_T = rosee::getTendance($pressureID);
-            $td_num = $va_result_T[0];
-            $td = $va_result_T[1];
-            $dPdT = $va_result_T[2];
-            log::add('rosee', 'debug', '└──');
-        }
-
-        /*  ********************** Calcul du Point de rosée *************************** */
-        $alert_1  = 0;
-        if ($calcul == 'rosee_givre' || $calcul == 'rosee' || $calcul == 'givre') {
-            log::add('rosee', 'debug', '┌── :fg-warning:' . __('Calcul du point de rosée', __FILE__) . ' ::/fg: '  . $this->getName() . ' ──');
-            $va_result_R = rosee::getRosee($temperature, $humidity, $dpr);
-            $rosee_point = $va_result_R[0];
-            $alert_1 = $va_result_R[1];
-            $rosee = $va_result_R[2];
-            if ($calcul == 'rosee_givre' || $calcul == 'rosee') {
-                log::add('rosee', 'debug', '| ───▶︎ ' . __('Etat alerte rosée', __FILE__) . ' : ' . $alert_1 . ' - ' . __('Point de Rosée', __FILE__) . ' : ' . $rosee_point . ' °C');
-            } else {
-                log::add('rosee', 'debug', '| ───▶︎ ' . __('Pas de mise à jour du point de  l\'alerte rosée car le calcul est désactivé', __FILE__));
-            }
-            log::add('rosee', 'debug', '└──');
-        }
-
-        /*  ********************** Calcul du Point de givrage *************************** */
-        if ($calcul == 'rosee_givre' || $calcul == 'givre') {
-            log::add('rosee', 'debug', '┌── :fg-warning:' . __('Calcul du point givrage ', __FILE__) . ' ::/fg: '  . $this->getName() . ' ──');
-            $va_result_G = rosee::getGivre($temperature, $SHA, $humidityabs_m3, $rosee);
-            $td_num = $va_result_G[0];
-            $td = $va_result_G[1];
-            $alert_2  = $va_result_G[2];
-            $frost_point  = $va_result_G[3];
-            $msg_givre2 = $va_result_G[4];
-            $msg_givre3 = $va_result_G[5];
-
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Cas Actuel N°', __FILE__)  . $td_num . ' - ' . __('Alerte givre', __FILE__) . ' : ' . $alert_2 . ' - ' . __('Message', __FILE__) . ' : ' . $td);
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Point de Givrage', __FILE__) . ' : '   . $frost_point . ' °C');
-            if ($msg_givre2 != '' && $msg_givre3 != '') {
-                log::add('rosee', 'debug', '| ───▶︎ ' . $msg_givre2 . ' - ' . $msg_givre3);
-            };
-            if ($alert_2 == 1 && $alert_1 == 1) {
-                $alert_1 = 0;
-                log::add('rosee', 'debug', '| ───▶︎ ' . __('Annulation alerte rosée', __FILE__) . ' : ' . $alert_1);
-            };
-            log::add('rosee', 'debug', '└──');
-        } else {
-            $alert_2 = 0;
-            $frost_point = 5;
-        };
-        /*  ********************** Calcul de la température ressentie *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        if ($calcul == 'temperature') {
-            log::add('rosee', 'debug', '┌── :fg-warning:' . __('Calcul de la température ressentie', __FILE__)  . ' ::/fg: '  . $this->getName() . ' ──');
-            $result_T = rosee::getTemperature($wind, $temperature, $humidity, $pre_seuil, $seuil);
-            $windchill = $result_T[0];
-            $td = $result_T[1];
-            $td_num = $result_T[2];
-            $humidex = $result_T[3];
-            $alert_1 = $result_T[4];
-            $alert_2 = $result_T[5];
-            log::add('rosee', 'debug', '└──');
-        }
-
-        /*  ********************** Mise à Jour des équipements *************************** */
-        log::add('rosee', 'debug', '┌── :fg-info:' . __('Mise à jour des valeurs', __FILE__)  . ' ::/fg: '  . $this->getName() . ' ──');
-
-        $EqLogics = eqlogic::byId($this->getId());
-        if (is_object($EqLogics) && $EqLogics->getIsEnable()) {
-            switch ($calcul) {
-                case 'temperature': // Température ressentie
-                    $list = 'alert_1,alert_2,humidex,humidityrel,temperature,td,td_num,wind,windchill';
-                    $Value_calcul = array('alert_1' => $alert_1, 'alert_2' => $alert_2, 'humidex' => $humidex, 'humidityrel' => $humidity, 'temperature' => $temperature, 'td' => $td, 'td_num' => $td_num, 'wind' => $wind, 'windchill' => $windchill);
-                    break;
-                case 'humidityabs': // Humidité absolue
-                    $list = 'humidityabs_m3,humidityrel,pressure,temperature,pressure_vapor,mixing_ratio';
-                    $Value_calcul = array('humidityabs_m3' => $humidityabs_m3, 'humidityrel' => $humidity, 'pressure' => $pressure, 'temperature' => $temperature, 'pressure_vapor' => $pressure_vapor_pa, 'mixing_ratio' => $mixing_ratio);
-                    break;
-                case 'tendance': // Tendance  => VALABLE AUSSI POUR LE PLUGIN BARO/ROSEE
-                    $list = 'dPdT,pressure,td,td_num';
-                    $Value_calcul = array('dPdT' => $dPdT, 'pressure' => $pressure, 'td' => $td, 'td_num' => $td_num);
-                    if ($td == 'Pression atmosphérique nulle (historique)') { // Non mise à jour des valeurs si problème dans l'historique
-                        $list = 'pressure';
-                        $Value_calcul = array('pressure' => $pressure);
-                        log::add('rosee', 'debug', '| :fg-warning:───▶︎ ' . __('Problème avec l\'historique de la pression atmosphérique', __FILE__) . ' ::/fg: ' . __('Non mise à jour de la tendance et de la tendance numérique', __FILE__));
-                    }
-                    break;
-                case 'rosee_givre': // Point de rosee et de Givre
-                    $list = 'alert_1,alert_2,frost_point,humidityabs_m3,humidityrel,pressure,rosee,temperature,td,td_num,pressure_vapor,mixing_ratio';
-                    $Value_calcul = array('alert_1' => $alert_1, 'alert_2' => $alert_2, 'frost_point' => $frost_point, 'humidityabs_m3' => $humidityabs_m3, 'humidityrel' => $humidity, 'pressure' => $pressure, 'rosee' => $rosee, 'temperature' => $temperature, 'td' => $td, 'td_num' => $td_num, 'pressure_vapor' => $pressure_vapor_pa, 'mixing_ratio' => $mixing_ratio);
-                    break;
-                case 'rosee': // Point de rosee
-                    $list = 'alert_1,pressure,rosee,temperature';
-                    $Value_calcul = array('alert_1' => $alert_1, 'pressure' => $pressure, 'rosee' => $rosee, 'temperature' => $temperature);
-                    break;
-                case 'givre': // Point de Givre
-                    $list = 'alert_2,frost_point,humidityabs_m3,humidityrel,pressure,temperature,td,td_num,pressure_vapor,mixing_ratio';
-                    $Value_calcul = array('alert_2' => $alert_2, 'frost_point' => $frost_point, 'humidityabs_m3' => $humidityabs_m3, 'humidityrel' => $humidity, 'pressure' => $pressure, 'temperature' => $temperature, 'td' => $td, 'td_num' => $td_num, 'pressure_vapor' => $pressure_vapor_pa, 'mixing_ratio' => $mixing_ratio);
-                    break;
-            }
-            $fields = explode(',', $list);
-            foreach ($this->getCmd() as $cmd) {
-                foreach ($fields as $fieldname) {
-                    if ($cmd->getLogicalId('data') == $fieldname) {
-                        $this->checkAndUpdateCmd($fieldname, $Value_calcul[$fieldname]);
-                        log::add('rosee', 'debug', '| :fg-info:───▶︎ ' . $cmd->getName() . ' ::/fg: ' . $Value_calcul[$fieldname] . ' ' . $cmd->getUnite());
-                    }
-                }
-            }
-            log::add('rosee', 'debug', '└──');
-        }
-        log::add('rosee', 'debug', '================ ' . __('FIN CRON OU SAUVEGARDE', __FILE__) . ' =================');
-        return;
     }
-    /*  ********************** Calcul de l'humidité absolue *************************** */
+
+    private function updateValues()
+    {
+        $calcul = $this->calculType();
+        self::logStart(__('Mise à jour', __FILE__), $this->getName() . ' (' . $this->getHumanName() . ')');
+        if (!isset(self::CALCUL_FIELDS[$calcul])) {
+            throw new Exception(__('Le champ TYPE DE CALCUL ne peut être vide pour l\'équipement : ', __FILE__) . $this->getName());
+        }
+        self::logLine(__('Méthode de calcul', __FILE__) . ' : ' . $calcul);
+        $skip = $this->getSkippedCmds();
+        if (!empty($skip)) {
+            self::logAdd('debug', '| :fg-info:───▶︎ ' . __('Mesures non recopiées dans des commandes', __FILE__) . ':/fg:');
+        }
+
+        /*  ********************** Mesures et réglages *************************** */
+        $v = array();
+        $dpr = 2.0;
+        $sha = 2.8;
+        $preSeuil = 30;
+        $seuil = 40;
+        if ($calcul != 'tendance') {
+            $v['temperature'] = $this->getSourceValue('temperature', __('Température', __FILE__), '°C');
+            $offset = $this->getConfigNumber('OffsetT', 0, __('Offset Température', __FILE__), '°C');
+            if ($offset != 0) {
+                $v['temperature'] += $offset;
+                self::logLine(__('Température avec Offset', __FILE__) . ' : ' . $v['temperature'] . ' °C');
+            }
+            $v['humidityrel'] = $this->getSourceValue('humidite', __('Humidité Relative', __FILE__), '%');
+        }
+        $pressureCmd = null;
+        if ($calcul != 'temperature') {
+            // Pression facultative (1013,25 hPa par défaut), sauf pour la tendance qui utilise son historique
+            $required = ($calcul == 'tendance' || trim((string) $this->getConfiguration('pression')) !== '');
+            $v['pressure'] = $this->getSourceValue('pression', __('Pression Atmosphérique', __FILE__), 'hPa', $required, $pressureCmd);
+            if ($v['pressure'] === null) {
+                $v['pressure'] = 1013.25;
+                self::logLine(__('Pression atmosphérique aucun équipement sélectionné, valeur par défaut', __FILE__) . ' : 1013.25 hPa');
+            }
+        }
+        if ($calcul == 'temperature') {
+            $v['wind'] = $this->getSourceValue('wind', __('Vitesse du Vent', __FILE__), '', true, $windCmd);
+            $unit = $windCmd->getUnite();
+            if ($unit == 'm/s') {
+                $v['wind'] *= 3.6;
+                self::logLine(__('La vitesse du vent sélectionnée est en m/s, le plugin va convertir en km/h', __FILE__) . ' : ' . $v['wind'] . ' km/h');
+            } elseif ($unit == '') {
+                self::logLine(':fg-warning:' . __('Aucune unité pour la vitesse du vent n\'est renseignée, le plugin va faire les calculs en utilisant l\'unité : km/h', __FILE__) . ':/fg:');
+            }
+            $preSeuil = $this->getConfigNumber('PRE_SEUIL', 30, __('Seuil Préalerte Humidex', __FILE__), '°C');
+            $seuil = $this->getConfigNumber('SEUIL', 40, __('Seuil Alerte Humidex', __FILE__), '°C');
+        }
+        if (in_array($calcul, array('rosee', 'givre', 'rosee_givre'), true)) {
+            $dpr = $this->getConfigNumber('DPR', 2.0, __('Seuil DPR', __FILE__), '°C');
+        }
+        if (in_array($calcul, array('givre', 'rosee_givre'), true)) {
+            $sha = $this->getConfigNumber('SHA', 2.8, __('Seuil d\'Humidité Absolue', __FILE__), 'g/m³');
+        }
+        if ($calcul == 'tendance') {
+            // Historique de la pression nécessaire à la tendance
+            if ($pressureCmd->getIsHistorized() != 1) {
+                $message = __('L\'historique de la commande', __FILE__) . ' ' . $pressureCmd->getName() . ' ' . __('doit être activé', __FILE__);
+                self::logLine(':fg-danger:[ALERT] ' . $message . ':/fg:');
+                message::add(__CLASS__, $this->getName() . ' : ' . $message, '', 'history' . $this->getId());
+            } else {
+                self::logLine(':fg-success:' . __('L\'historique de la commande', __FILE__) . ':/fg: ' . $pressureCmd->getName() . ':fg-success: ' . __('est bien activé', __FILE__) . ':/fg:');
+            }
+        }
+        self::logEnd();
+
+        /*  ********************** Calculs *************************** */
+        if (in_array($calcul, array('humidityabs', 'givre', 'rosee_givre'), true)) {
+            self::logStart(__('Calcul de l\'humidité absolue', __FILE__), $this->getName(), 'warning');
+            $v = array_merge($v, self::getHumidity($v['temperature'], $v['humidityrel'], $v['pressure']));
+            self::logEnd();
+        }
+        if (in_array($calcul, array('rosee', 'givre', 'rosee_givre'), true)) {
+            self::logStart(__('Calcul du point de rosée', __FILE__), $this->getName(), 'warning');
+            $v = array_merge($v, self::getRosee($v['temperature'], $v['humidityrel'], $dpr));
+            self::logEnd();
+        }
+        if (in_array($calcul, array('givre', 'rosee_givre'), true)) {
+            self::logStart(__('Calcul du point de givrage', __FILE__), $this->getName(), 'warning');
+            $v = array_merge($v, self::getGivre($v['temperature'], $sha, $v['humidityabs_m3'], $v['rosee']));
+            if ($v['alert_2'] == 1 && $v['alert_1'] == 1) {
+                $v['alert_1'] = 0;
+                self::logLine(__('Annulation alerte rosée', __FILE__));
+            }
+            self::logEnd();
+        }
+        if ($calcul == 'tendance') {
+            self::logStart(__('Calcul de la tendance', __FILE__), $this->getName(), 'warning');
+            $tendance = self::getTendance($pressureCmd->getId());
+            if ($tendance['valid']) {
+                unset($tendance['valid']);
+                $v = array_merge($v, $tendance);
+            } else {
+                // Historique incomplet : tendance non mise à jour
+                self::logLine(':fg-warning:' . __('Problème avec l\'historique de la pression atmosphérique', __FILE__) . ' ::/fg: ' . __('Non mise à jour de la tendance et de la tendance numérique', __FILE__));
+            }
+            self::logEnd();
+        }
+        if ($calcul == 'temperature') {
+            self::logStart(__('Calcul de la température ressentie', __FILE__), $this->getName(), 'warning');
+            $v = array_merge($v, self::getTemperature($v['wind'], $v['temperature'], $v['humidityrel'], $preSeuil, $seuil));
+            self::logEnd();
+        }
+
+        /*  ********************** Mise à jour des commandes *************************** */
+        self::logStart(__('Mise à jour des valeurs', __FILE__), $this->getName(), 'info');
+        $cmds = array();
+        foreach ($this->getCmd('info') as $cmd) {
+            $cmds[$cmd->getLogicalId()] = $cmd;
+        }
+        foreach (self::CALCUL_FIELDS[$calcul] as $logicalId) {
+            if (!isset($cmds[$logicalId]) || !array_key_exists($logicalId, $v) || in_array($logicalId, $skip, true)) {
+                continue;
+            }
+            $this->checkAndUpdateCmd($cmds[$logicalId], $v[$logicalId]);
+            self::logAdd('debug', '| :fg-info:───▶︎ ' . $cmds[$logicalId]->getName() . ' ::/fg: ' . $v[$logicalId] . ' ' . $cmds[$logicalId]->getUnite());
+        }
+        self::logEnd();
+    }
+
+    /*  ********************** Calculs (fonctions identiques dans les plugins rosee, baro et temperature) *************************** */
+    // Humidité absolue (g/m³), pression de vapeur réelle (Pa) et rapport de mélange (g/kg)
+    // $temperature : °C, $humidity : humidité relative %, $pressure : hPa
     public static function getHumidity($temperature, $humidity, $pressure)
     {
-        $terme_pvs1 = 2.7877 + (7.625 * $temperature) / (241.6 + $temperature);
-        log::add('rosee', 'debug', '| ───▶︎ terme_pvs 1 : ' . $terme_pvs1);
-        $pvs = pow(10, $terme_pvs1);
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Pression de saturation de la vapeur d\'eau [variable : pvs]', __FILE__)  . ' ::/fg: '  . $pvs);
-        $pressure_vapor = ($humidity * $pvs) / 100.0;
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Pression partielle de vapeur d\'eau', __FILE__)  . ' ::/fg: '  . $pressure_vapor . ' Pa');
-        $humi_a = 0.622 * ($pressure_vapor / (($pressure * 100.0) - $pressure_vapor));
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Humidité absolue en kg d\'eau par kg d\'air', __FILE__)  . ' ::/fg: '  . $humi_a . ' Kg');
-        $v = (461.24 * (0.622 + $humi_a) * ($temperature + 273.15)) / ($pressure * 100.0);
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Volume specifique [variable : v]', __FILE__)  . ' ::/fg: '  . $v . ' m³/Kg');
-        $p = 1.0 / $v;
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Poids spécifique [variable : p]', __FILE__)  . ' ::/fg: '   . $p . ' m³/Kg');
-        $mas_eau = 18.0154; //kg/ k mol
-        $mas_air = 28.965; //kg/ k mol
-        $B = (($mas_eau / $mas_air) * 1000);
-        log::add('rosee', 'debug', '| ───▶︎ B = ' . __('masse molaire moyenne de l\'air', __FILE__)  . ' x ' . __('masse molaire moyenne de l\'eau', __FILE__) . ' =:/fg: '   . $B . ' g/Kg');
-        $mixing_ratio = $B * ($pressure_vapor / (($pressure * 100) - $pressure_vapor));
-        $humidityabs_m3 = 1000.0 * $humi_a * $p;
-        $humidity_result = array(
-            'humidityabs_m3' => $humidityabs_m3,
+        $pvs = pow(10, 2.7877 + (7.625 * $temperature) / (241.6 + $temperature));
+        self::logLine(__('Pression de saturation de la vapeur d\'eau [variable : pvs]', __FILE__) . ' : ' . $pvs . ' Pa');
+        $pressure_vapor = $humidity * $pvs / 100;
+        $pressure_pa = $pressure * 100;
+        if ($pressure_pa <= $pressure_vapor) {
+            throw new Exception(__('Pression atmosphérique', __FILE__) . ' ' . __('trop faible pour le calcul', __FILE__) . ' : ' . $pressure . ' hPa');
+        }
+        // Rapport pression de vapeur / pression de l'air sec, commun à l'humidité absolue et au rapport de mélange
+        $ratio = $pressure_vapor / ($pressure_pa - $pressure_vapor);
+        $humi_a = 0.622 * $ratio;
+        self::logLine(__('Humidité absolue en kg d\'eau par kg d\'air', __FILE__) . ' : ' . $humi_a . ' kg');
+        $v = 461.24 * (0.622 + $humi_a) * ($temperature + 273.15) / $pressure_pa;
+        self::logLine(__('Volume specifique [variable : v]', __FILE__) . ' : ' . $v . ' m³/kg');
+        $result = array(
+            'humidityabs_m3' => 1000 * $humi_a / $v,
             'pressure_vapor' => $pressure_vapor,
-            'mixing_ratio' => $mixing_ratio
-
+            // Masses molaires de l'eau (18,0154) et de l'air (28,965) en kg/kmol, rapport en g/kg
+            'mixing_ratio' => 18.0154 / 28.965 * 1000 * $ratio
         );
-        return  $humidity_result;
-        //return $humidityabs_m3;
+        self::logLine(__('Humidité Absolue', __FILE__) . ' : ' . $result['humidityabs_m3'] . ' g/m³');
+        self::logLine(__('Pression de vapeur réelle', __FILE__) . ' : ' . $result['pressure_vapor'] . ' Pa');
+        self::logLine(__('Rapport de mélange', __FILE__) . ' : ' . $result['mixing_ratio'] . ' g/kg');
+        return $result;
     }
 
-    /*  ********************** Calcul du Point de rosée *************************** */
+    // Point de rosée (°C, formule de Magnus) et alerte rosée (écart température / point de rosée inférieur ou égal au seuil $dpr)
     public static function getRosee($temperature, $humidity, $dpr)
     {
-        /* Paramètres de MAGNUS pour l'air saturé (entre -45°C et +60°C) : */
-        $alpha = 6.112;
+        // Paramètres de Magnus pour l'air saturé (entre -45 °C et +60 °C)
         $beta = 17.62;
         $lambda = 243.12;
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Paramètres de MAGNUS pour l\'air saturé (entre -45°C et +60°C)', __FILE__)  . ' : Lambda = ' . $lambda . ' °C // alpha = ' . $alpha . ' hPa // beta = ' . $beta);
-
-        $Terme1 = log($humidity / 100);
-        $Terme2 = ($beta * $temperature) / ($lambda + $temperature);
-        log::add('rosee', 'debug', '| ───▶︎ Terme 1 = ' . $Terme1 . ' // Terme 2 = ' . $Terme2);
-        $rosee = $lambda * ($Terme1 + $Terme2) / ($beta - $Terme1 - $Terme2);
-        $rosee_point = $rosee;
-        $alert_1 = 0;
-
-        /*  ********************** Calcul de l'alerte rosée en fonction du seuil d'alerte *************************** */
-        $frost_alert_rosee = $temperature - $rosee_point;
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Calcul point de rosée', __FILE__)  . ' - ' . __('Température / point de Rosée', __FILE__)  . ' : (' . $temperature . ' - ' . $rosee_point . ' )= ' . $frost_alert_rosee . ' °C');
-        if ($frost_alert_rosee <= $dpr) {
-            $alert_1 = 1;
-            $log_msg_alert =  __('Alerte active', __FILE__);
-        } else {
-            $log_msg_alert =  __('Alerte désactivée', __FILE__);
+        if ($humidity <= 0) {
+            self::logLine(':fg-warning:' . __('Humidité Relative', __FILE__) . ' ' . __('nulle, calcul avec', __FILE__) . ' 0.1 %:/fg:');
+            $humidity = 0.1;
         }
-        log::add('rosee', 'debug', '| ───▶︎ ' . __('Résultat', __FILE__)  . ' - ' . __('Calcul Alerte point de rosée', __FILE__)  . ' = (' . $frost_alert_rosee . ' > ' . $dpr . ') = ' . $log_msg_alert);
-        return array($rosee_point, $alert_1, $rosee);
+        $gamma = log($humidity / 100) + ($beta * $temperature) / ($lambda + $temperature);
+        $rosee = $lambda * $gamma / ($beta - $gamma);
+        $gap = $temperature - $rosee;
+        $alert = ($gap <= $dpr) ? 1 : 0;
+        self::logLine(__('Point de Rosée', __FILE__) . ' : ' . $rosee . ' °C');
+        self::logLine(__('Température / point de Rosée', __FILE__) . ' : ' . $gap . ' °C ── ' . __('Seuil DPR', __FILE__) . ' : ' . $dpr . ' °C ── ' . __('Etat alerte rosée', __FILE__) . ' : ' . $alert);
+        return array('rosee' => $rosee, 'alert_1' => $alert);
     }
-    /*  ********************** Calcul du Point de givrage *************************** */
+
+    // Point de givrage (°C), alerte givre et message (cas 0 à 3), à partir du point de rosée $rosee (°C) et de l'humidité absolue (g/m³)
     public static function getGivre($temperature, $SHA, $humidityabs_m3, $rosee)
     {
-        $td = (__('Aucun risque de Givre', __FILE__));
-        $td_num = number_format(0);
-        $alert_2  = 0;
-        if ($temperature <= 5) {
-            $msg_givre2 = '';
-            $msg_givre3 = '';
-            $frost_K = 2954.61 / ($temperature + 273.15);
-            $frost_K = $frost_K + 2.193665 * log(($temperature + 273.15));
-            $frost_K = $frost_K - 13.3448;
-            $frost_K = 2671.02 / $frost_K;
-            $frost_K = $frost_K + ($rosee + 273.15) - ($temperature + 273.15);
-            log::add('rosee', 'debug', '| ───▶︎ ' . __('Point de givrage)', __FILE__)  . ' : ' . $frost_K . ' K');
-            $frost = $frost_K - 273.15;
-            $frost_point = $frost;
-
-            if ($temperature <= 1 && $frost_point <= 0) {
-                $alert_2  = 1;
-                if ($humidityabs_m3 > $SHA) { // Cas N°3
-                    $td = (__('Givre, Présence de givre', __FILE__));
-                    $td_num = number_format(3);
-                };
-                if ($humidityabs_m3 < $SHA) { // Cas N°1
-                    $td = (__('Givre peu probable malgré la température', __FILE__));
-                    $td_num = number_format(1);
-                };
-            } elseif ($temperature <= 4 && $frost_point <= 0.5) { // Cas N°2
-                $td = (__('Risque de givre', __FILE__));
-                $td_num = number_format(2);
-                $alert_2  = 1;
-                //} else {// Cas N°0
-            };
-        } else {
-            $frost_point = 5;
-            $msg_givre2 = (__('Info supplémentaire : Il fait trop chaud pas de calcul de l\'alerte givre (', __FILE__)) . $temperature . ' °C > 5 °C)';
-            $msg_givre3 = (__('Info supplémentaire : Point de givre fixé est : ', __FILE__)) . $frost_point . ' °C';
-        };
-        return array($td_num, $td, $alert_2, $frost_point, $msg_givre2, $msg_givre3);
+        $result = array('td_num' => 0, 'td' => __('Aucun risque de Givre', __FILE__), 'alert_2' => 0, 'frost_point' => 5);
+        if ($temperature > 5) {
+            self::logLine(__('Température supérieure à 5 °C : pas de calcul de l\'alerte givre, point de givrage fixé à 5 °C', __FILE__) . ' (' . $temperature . ' °C)');
+            return $result;
+        }
+        $temperature_k = $temperature + 273.15;
+        $frost = 2671.02 / (2954.61 / $temperature_k + 2.193665 * log($temperature_k) - 13.3448) + ($rosee + 273.15) - $temperature_k - 273.15;
+        $result['frost_point'] = $frost;
+        if ($temperature <= 1 && $frost <= 0) {
+            $result['alert_2'] = 1;
+            if ($humidityabs_m3 > $SHA) { // Cas N°3
+                $result['td_num'] = 3;
+                $result['td'] = __('Givre, Présence de givre', __FILE__);
+            } elseif ($humidityabs_m3 < $SHA) { // Cas N°1
+                $result['td_num'] = 1;
+                $result['td'] = __('Givre peu probable malgré la température', __FILE__);
+            }
+        } elseif ($temperature <= 4 && $frost <= 0.5) { // Cas N°2
+            $result['alert_2'] = 1;
+            $result['td_num'] = 2;
+            $result['td'] = __('Risque de givre', __FILE__);
+        }
+        self::logLine(__('Point de Givrage', __FILE__) . ' : ' . $frost . ' °C');
+        self::logLine(__('Cas Actuel N°', __FILE__) . ' ' . $result['td_num'] . ' ── ' . __('Alerte givre', __FILE__) . ' : ' . $result['alert_2'] . ' ── ' . __('Message', __FILE__) . ' : ' . $result['td']);
+        return $result;
     }
-    /*  ********************** Calcul de la tendance *************************** => VALABLE AUSSI POUR LE PLUGIN BARO/ROSEE*/
+
+    // Textes de la tendance numérique 0 à 5
+    public static function tendanceTexts()
+    {
+        return array(
+            0 => __('Forte dégradation, instable', __FILE__),
+            1 => __('Dégradation, mauvais temps durable', __FILE__),
+            2 => __('Lente dégradation, temps stable', __FILE__),
+            3 => __('Lente amélioration, temps stable', __FILE__),
+            4 => __('Amélioration, beau temps durable', __FILE__),
+            5 => __('Forte embellie, instable', __FILE__)
+        );
+    }
+
+    // Tendance météo à partir de l'historique de la pression (commande $pressureID) : dernière mesure, mesures 2 h et 4 h plus tôt
+    // sources : http://www.freescale.com/files/sensors/doc/app_note/AN3914.pdf
+    // et : https://www.parallax.com/sites/default/files/downloads/29124-Altimeter-Application-Note-501.pdf
+    // valid à false si l'historique est incomplet (tendance à ne pas mettre à jour)
     public static function getTendance($pressureID)
     {
-        $histo = new scenarioExpression();
-        $endDate = $histo->collectDate($pressureID);
-
-        // calcul du timestamp actuel
-        $_date1 = new DateTime("$endDate");
-        $_date2 = new DateTime("$endDate");
-        $startDate = $_date1->modify('-15 minute');
-        $startDate = $_date1->format('Y-m-d H:i:s');
-        // Valeur nulle 
-        $td_moy = 100;
-        $dPdT = number_format($td_moy, 3, '.', '');
-        $td_num = number_format(5);
-        $td = 'Pression atmosphérique nulle (historique)';
-
-        // dernière mesure barométrique
-        $h1 = $histo->lastBetween($pressureID, $startDate, $endDate);
-        if ($h1 != '') {
-            $log_msg_h =  '-15min';
-            log::add('rosee', 'debug', '| :fg-success:───▶︎ Timestamp:/fg: ' . $log_msg_h  . ' ::fg-success: Start/End Date ::/fg: ' . $startDate . ' :fg-success:/:/fg: ' . $endDate . ':fg-success: - ' . __('Pression atmosphérique', __FILE__)  . ' :/fg:: ' . $h1 . ' hPa');
-
-            // calcul du timestamp - 2h
-            $endDate = $_date2->modify('-2 hour');
-            $endDate = $_date2->format('Y-m-d H:i:s');
-            $startDate = $_date1->modify('-2 hour');
-            $startDate = $_date1->format('Y-m-d H:i:s');
-
-            // mesure barométrique -2h
-            $h2 = $histo->lastBetween($pressureID, $startDate, $endDate);
-
-            // calculs de tendance 15min/2h
-            if ($h2 != null) {
-                $td2h = ($h1 - $h2) / 2;
-                $log_msg_h =  ' -2h';
-                $log_msg = ':fg-success: - ' . __('Tendance', __FILE__) . $log_msg_h .  ' ::/fg: ' . $td2h . ' hPa/h';
-                log::add('rosee', 'debug', '| :fg-success:───▶︎ Timestamp:/fg: ' . $log_msg_h  . ' ::fg-success: Start/End Date ::/fg: ' . $startDate . ' :fg-success:/:/fg: ' . $endDate . ':fg-success: - ' . __('Pression atmosphérique', __FILE__)  . ' ::/fg: ' . $h2 . ' hPa - ' . $log_msg);
-                // calcul du timestamp - 4h
-                $endDate = $_date2->modify('-2 hour');
-                $endDate = $_date2->format('Y-m-d H:i:s');
-                $startDate = $_date1->modify('-2 hour');
-                $startDate = $_date1->format('Y-m-d H:i:s');
-
-                // mesure barométrique -4h
-                $h4 = $histo->lastBetween($pressureID, $startDate, $endDate);
-
-                // calculs de tendance 2h/4h
-                if ($h4 != null) {
-                    $td4h = (($h1 - $h4) / 4);
-                    $log_msg_h =  ' -4h';
-                    $log_msg = ':fg-success: - ' . __('Tendance', __FILE__) . $log_msg_h . ' ::/fg: ' . $td4h . ' hPa/h';
-                    log::add('rosee', 'debug', '| :fg-success:───▶︎ Timestamp:/fg: ' . $log_msg_h  . ' ::fg-success: Start/End Date ::/fg: ' . $startDate . ' :fg-success:/:/fg: ' . $endDate . ':fg-success: - ' . __('Pression atmosphérique', __FILE__)  . ' ::/fg: ' . $h4 . ' hPa' . $log_msg);
-
-                    // Calcul de la tendance
-                    // sources : http://www.freescale.com/files/sensors/doc/app_note/AN3914.pdf
-                    // et : https://www.parallax.com/sites/default/files/downloads/29124-Altimeter-Application-Note-501.pdf
-                    $td_moy = (0.5 * $td2h + 0.5 * $td4h);
-                    $dPdT = number_format($td_moy, 3, '.', '');
-
-                    log::add('rosee', 'debug', '| :fg-success:───▶︎ ' . __('Tendance Moyenne', __FILE__)  . ' (dPdT) ::/fg: ' . $dPdT . ' hPa/h');
-                    if ($td_moy > 2.5) { // Quickly rising High Pressure System, not stable
-                        $td = (__('Forte embellie, instable', __FILE__));
-                        $td_num = number_format(5);
-                    } elseif ($td_moy > 0.5 && $td_moy <= 2.5) { // Slowly rising High Pressure System, stable good weather
-                        $td = (__('Amélioration, beau temps durable', __FILE__));
-                        $td_num = number_format(4);
-                    } elseif ($td_moy > 0.0 && $td_moy <= 0.5) { // Stable weather condition
-                        $td = (__('Lente amélioration, temps stable', __FILE__));
-                        $td_num = number_format(3);
-                    } elseif ($td_moy > -0.5 && $td_moy <= 0) { // Stable weather condition
-                        $td = (__('Lente dégradation, temps stable', __FILE__));
-                        $td_num = number_format(2);
-                    } elseif ($td_moy > -2.5 && $td_moy <= -0.5) { // Slowly falling Low Pressure System, stable rainy weather
-                        $td = (__('Dégradation, mauvais temps durable', __FILE__));
-                        $td_num = number_format(1);
-                    } else { // Quickly falling Low Pressure, Thunderstorm, not stable
-                        $td = (__('Forte dégradation, instable', __FILE__));
-                        $td_num = 0;
-                    };
-                } else {
-                    $td4h = 0;
-                    log::add('rosee', 'debug', '| ───▶︎ [ALERT] ' . ':fg-danger:' . __('L\'historique de la commande', __FILE__) . ':/fg: ' . __('Pression atmosphérique', __FILE__) . ' -4h :fg-danger:' . __('est nulle', __FILE__)  . ' :/fg:: '  . $h4  . ' hPa');
-                }
-            } else {
-                $td2h = 0;
-                log::add('rosee', 'debug', '| ───▶︎ [ALERT] ' . ':fg-danger:' . __('L\'historique de la commande', __FILE__) . ':/fg: ' . __('Pression atmosphérique', __FILE__) . ' -2h :fg-danger:' . __('est nulle', __FILE__)  . ' :/fg:: '  . $h1  . ' hPa');
-            }
-        } else {
-            log::add('rosee', 'debug', '| ───▶︎ [ALERT] ' . ':fg-danger:' . __('L\'historique de la commande', __FILE__) . ':/fg: ' . __('Pression atmosphérique', __FILE__) . ' -15min :fg-danger:' . __('est nulle', __FILE__)  . ' :/fg:: '  . $h1  . ' hPa');
+        $invalid = array('valid' => false);
+        $end = strtotime((string) scenarioExpression::collectDate($pressureID));
+        if ($end === false || $end <= 0) {
+            self::logLine(':fg-danger:[ALERT] ' . __('L\'historique de la commande', __FILE__) . ' ' . __('Pression atmosphérique', __FILE__) . ' ' . __('est nulle', __FILE__) . ':/fg:');
+            return $invalid;
         }
-        return array($td_num, $td, $dPdT);
+        // Mesure la plus récente sur 15 minutes, à la dernière valeur puis 2 h et 4 h avant
+        $h = array();
+        foreach (array(0 => '-15min', 2 => '-2h', 4 => '-4h') as $hours => $label) {
+            $endDate = date('Y-m-d H:i:s', $end - $hours * 3600);
+            $startDate = date('Y-m-d H:i:s', $end - $hours * 3600 - 900);
+            $value = scenarioExpression::lastBetween($pressureID, $startDate, $endDate);
+            if (!is_numeric($value) || $value == 0) {
+                self::logLine(':fg-danger:[ALERT] ' . __('L\'historique de la commande', __FILE__) . ' ' . __('Pression atmosphérique', __FILE__) . ' ' . $label . ' ' . __('est nulle', __FILE__) . ':/fg: (' . $startDate . ' / ' . $endDate . ')');
+                return $invalid;
+            }
+            $h[$hours] = (float) $value;
+            self::logLine(':fg-success:Timestamp ' . $label . ' ::/fg: ' . $startDate . ' / ' . $endDate . ' ── ' . __('Pression atmosphérique', __FILE__) . ' : ' . $value . ' hPa');
+        }
+        $td2h = ($h[0] - $h[2]) / 2;
+        $td4h = ($h[0] - $h[4]) / 4;
+        $dPdT = round(0.5 * $td2h + 0.5 * $td4h, 3);
+        self::logLine(__('Tendance', __FILE__) . ' -2h : ' . $td2h . ' hPa/h ── ' . __('Tendance', __FILE__) . ' -4h : ' . $td4h . ' hPa/h ── ' . __('Tendance Moyenne', __FILE__) . ' (dPdT) : ' . $dPdT . ' hPa/h');
+        // Seuils de la tendance moyenne (hPa/h) : tendance strictement supérieure au seuil, sinon 0
+        $texts = self::tendanceTexts();
+        $result = array('valid' => true, 'dPdT' => $dPdT, 'td_num' => 0, 'td' => $texts[0]);
+        foreach (array(5 => 2.5, 4 => 0.5, 3 => 0, 2 => -0.5, 1 => -2.5) as $num => $threshold) {
+            if ($dPdT > $threshold) {
+                $result['td_num'] = $num;
+                $result['td'] = $texts[$num];
+                break;
+            }
+        }
+        self::logLine(__('Tendance', __FILE__) . ' : ' . $result['td_num'] . ' ── ' . $result['td']);
+        return $result;
     }
-    /*  ********************** Calcul de la Température ressentie *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
+
+    // Température ressentie (windchill, °C), indice de chaleur (humidex), message (-7 à 8) et alertes humidex (seuils $pre_seuil et $seuil)
+    // $wind : km/h ; sources : http://www.meteo-mussidan.fr/hum.php et https://fr.m.wikipedia.org/wiki/Refroidissement_éolien#Calcul
     public static function getTemperature($wind, $temperature, $humidity, $pre_seuil, $seuil)
     {
-        /*  ********************** Calcul du Windchill *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        // sources : http://www.meteo-mussidan.fr/hum.php
-        // sources : https://fr.m.wikipedia.org/wiki/Refroidissement_éolien#Calcul
-        if ($temperature > 10.0) {
+        if ($temperature > 10) {
             $windchill = $temperature;
+        } elseif ($wind >= 4.8) {
+            $windchill = 13.12 + 0.6215 * $temperature + (0.3965 * $temperature - 11.37) * pow($wind, 0.16);
         } else {
-            if ($wind >= 4.8) {
-                $Rc1 = 13.12 + 0.6215 * $temperature;
-                $Rc2 = 0.3965 * $temperature - 11.37;
-                $Rc3 = pow($wind, 0.16);
-                $windchill = $Rc1 + ($Rc2 * $Rc3);
-            } else {
-                $Rc2 = 0.1345 * $temperature - 1.59;
-                $Rc3 = 0.2 * $Rc2;
-                $windchill = $temperature + $Rc3 * $wind;
-            }
+            $windchill = $temperature + 0.2 * (0.1345 * $temperature - 1.59) * $wind;
         }
-        log::add('rosee', 'debug', '| ───▶︎ '  . __('Température ressentie', __FILE__) . ' (Windchill) : ' . $windchill . '°C');
-
-        /*  ********************** Calcul de l'indice de chaleur *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        // sources : http://www.meteo-mussidan.fr/hum.php
-        $var1 = null;
-        // Calcul pression vapeur eau
+        self::logLine(__('Température ressentie', __FILE__) . ' (Windchill) : ' . $windchill . ' °C');
+        // Pression de vapeur saturante (hPa) puis humidex, jamais inférieur à la température
         $temperature_k = $temperature + 273.15;
-        log::add('rosee', 'debug', '| ───▶︎ '  . __('Temperature', __FILE__) . ' ' . 'Kelvin : ' . $temperature_k . ' K');
-        // Partage calcul
-        $var1 = (-2937.4 / $temperature_k);
-        $eTs = pow(10, ($var1 - 4.9283 * log($temperature_k) / 2.302585092994046 + 23.5471));
-        $eTd = $eTs * $humidity / 100;
-        //Calcul de l'humidex
-        $humidex = round($temperature + (($eTd - 10) * 5 / 9));
-        if ($humidex  < $temperature) {
-            $log_msg_humidex = ' (Humidex) < '  . __('Température', __FILE__) . ' : ';
-            $humidex  = $temperature;
-        } else {
-            $log_msg_humidex = ' (Humidex)' . ' : ';
+        $eTs = pow(10, -2937.4 / $temperature_k - 4.9283 * log10($temperature_k) + 23.5471);
+        $humidex = round($temperature + ($eTs * $humidity / 100 - 10) * 5 / 9);
+        if ($humidex < $temperature) {
+            $humidex = $temperature;
         }
-        log::add('rosee', 'debug', '| ───▶︎ '  . __('Indice de Chaleur', __FILE__) . $log_msg_humidex . $humidex);
-
+        self::logLine(__('Indice de Chaleur', __FILE__) . ' (Humidex) : ' . $humidex);
         if ($temperature < 10) {
-            if (0 < $windchill) {
-                $td = (__('Pas de risque de gelures ni d’hypothermie (pour une exposition normale', __FILE__));
-                $td_num = -1;
-            } else if (-10 < $windchill && $windchill <= 0) {
-                $td = (__('Faible risque de gelures', __FILE__));
-                $td_num = -2;
-            } else if (-28 < $windchill && $windchill <= -10) {
-                $td = (__('Faible risque de gelures et d’hypothermie', __FILE__));
-                $td_num = -3;
-            } else if (-40 < $windchill && $windchill <= -28) {
-                $td = (__('Risque modéré de gelures en 10 à 30 minutes de la peau exposée et d’hypothermie', __FILE__));
-                $td_num = -4;
-            } else if (-48 < $windchill && $windchill <= -40) {
-                $td = (__('Risque élevé de gelures en 5 à 10 minutes (voir note) de la peau exposée et d’hypothermie', __FILE__));
-                $td_num = -5;
-            } else if (-55 < $windchill && $windchill <= -48) {
-                $td = (__('Risque très élevé de gelures en 2 à 5 minutes (voir note) sans protection intégrale ni activité', __FILE__));
-                $td_num = -6;
-            } else if ($windchill <= -55) {
-                $td = (__('Danger ! Risque extrêmement élevé de gelures en moins de 2 minutes (voir note) et d\'hypothermie. Rester à l\'abri', __FILE__));
-                $td_num = -7;
+            // Windchill strictement supérieur au seuil (°C), sinon -7
+            $levels = array(
+                array(0, -1, __('Pas de risque de gelures ni d’hypothermie (pour une exposition normale)', __FILE__)),
+                array(-10, -2, __('Faible risque de gelures', __FILE__)),
+                array(-28, -3, __('Faible risque de gelures et d’hypothermie', __FILE__)),
+                array(-40, -4, __('Risque modéré de gelures en 10 à 30 minutes de la peau exposée et d’hypothermie', __FILE__)),
+                array(-48, -5, __('Risque élevé de gelures en 5 à 10 minutes (voir note) de la peau exposée et d’hypothermie', __FILE__)),
+                array(-55, -6, __('Risque très élevé de gelures en 2 à 5 minutes (voir note) sans protection intégrale ni activité', __FILE__))
+            );
+            $td_num = -7;
+            $td = __('Danger ! Risque extrêmement élevé de gelures en moins de 2 minutes (voir note) et d\'hypothermie. Rester à l\'abri', __FILE__);
+            foreach ($levels as $level) {
+                if ($windchill > $level[0]) {
+                    list(, $td_num, $td) = $level;
+                    break;
+                }
             }
         } else {
-            if ($humidex < 15.0) {
-                $td = (__('Sensation de frais ou de froid', __FILE__));
+            // Humidex inférieur ou égal au seuil, sinon 8 (1 : humidex inférieur à 15)
+            $levels = array(
+                array(19, 2, __('Aucun inconfort', __FILE__)),
+                array(29, 3, __('Sensation de bien être', __FILE__)),
+                array(34, 4, __('Sensation d\'inconfort plus ou moins grande', __FILE__)),
+                array(39, 5, __('Sensation d\'inconfort assez grande. Prudence. Ralentir certaines activités en plein air.', __FILE__)),
+                array(45, 6, __('Sensation d\'inconfort généralisée. Danger. Éviter les efforts.', __FILE__)),
+                array(53, 7, __('Danger extrême. Arrêt de travail dans de nombreux domaines.', __FILE__))
+            );
+            $td_num = 8;
+            $td = __('Coup de chaleur imminent (danger de mort).', __FILE__);
+            if ($humidex < 15) {
                 $td_num = 1;
-            } elseif ($humidex >= 15.0 && $humidex <= 19.0) {
-                $td = (__('Aucun inconfort', __FILE__));
-                $td_num = 2;
-            } elseif ($humidex > 19.0 && $humidex <= 29.0) {
-                $td = (__('Sensation de bien être', __FILE__));
-                $td_num = 3;
-            } elseif ($humidex > 29.0 && $humidex <= 34.0) {
-                $td = (__('Sensation d\'inconfort plus ou moins grande', __FILE__));
-                $td_num = 4;
-            } elseif ($humidex > 34.0 && $humidex <= 39.0) {
-                $td = (__('Sensation d\'inconfort assez grande. Prudence. Ralentir certaines activités en plein air.', __FILE__));
-                $td_num = 5;
-            } elseif ($humidex > 39.0 && $humidex <= 45.0) {
-                $td = (__('Sensation d\'inconfort généralisée. Danger. Éviter les efforts.', __FILE__));
-                $td_num = 6;
-            } elseif ($humidex > 45.0 && $humidex <= 53.0) {
-                $td = (__('Danger extrême. Arrêt de travail dans de nombreux domaines.', __FILE__));
-                $td_num = 7;
+                $td = __('Sensation de frais ou de froid', __FILE__);
             } else {
-                $td = (__('Coup de chaleur imminent (danger de mort).', __FILE__));
-                $td_num = 8;
+                foreach ($levels as $level) {
+                    if ($humidex <= $level[0]) {
+                        list(, $td_num, $td) = $level;
+                        break;
+                    }
+                }
             }
         }
-
-        /*  ********************** Calcul de l'alerte inconfort indice de chaleur en fonction du seuil d'alerte *************************** => VALABLE AUSSI POUR LE PLUGIN TEMPERATURE/ROSEE*/
-        if (($humidex) >= $pre_seuil) {
-            $alert_1 = 1;
-        } else {
-            $alert_1 = 0;
-        }
-
-        if (($humidex) >= $seuil) {
-            $alert_2 = 1;
-        } else {
-            $alert_2 = 0;
-        }
-        log::add('rosee', 'debug', '| ───▶︎ '  . __('Seuil Préalerte', __FILE__) . ' Humidex : '  . $alert_1 . ' / '  . __('Seuil Alerte Haute', __FILE__) . ' Humidex : ' . $alert_2);
-
-        return array($windchill, $td, $td_num, $humidex, $alert_1, $alert_2);
+        $alert_1 = ($humidex >= $pre_seuil) ? 1 : 0;
+        $alert_2 = ($humidex >= $seuil) ? 1 : 0;
+        self::logLine(__('Message', __FILE__) . ' : ' . $td_num . ' ── ' . $td);
+        self::logLine(__('Seuil Préalerte', __FILE__) . ' Humidex : ' . $alert_1 . ' ── ' . __('Seuil Alerte Haute', __FILE__) . ' Humidex : ' . $alert_2);
+        return array('windchill' => $windchill, 'humidex' => $humidex, 'td' => $td, 'td_num' => $td_num, 'alert_1' => $alert_1, 'alert_2' => $alert_2);
     }
 }
 
@@ -953,21 +978,21 @@ class roseeCmd extends cmd
     /*     * *********************Methode d'instance************************* */
     public function dontRemoveCmd()
     {
-        if ($this->getLogicalId() == 'refresh') {
-            return true;
-        }
-        return false;
+        return $this->getLogicalId() == 'refresh';
     }
 
     public function execute($_options = null)
     {
-        if ($this->getLogicalId() == 'refresh') {
-            log::add('rosee', 'debug', ' ─────────▶︎ ' . (__('Début de l\'actualisation manuelle', __FILE__)));
-            $this->getEqLogic()->getInformations();
-            log::add('rosee', 'debug', ' ─────────▶︎ ' . (__("Fin de l\'actualisation manuelle", __FILE__)));
+        $eqLogic = $this->getEqLogic();
+        if (!is_object($eqLogic)) {
             return;
-        } else {
-            log::add('rosee', 'debug', '│  [WARNING] ' . __("Pas d'action pour la commande execute",  __FILE__) . ' : ' . $this->getLogicalId());
         }
+        if ($this->getLogicalId() == 'refresh') {
+            $eqLogic::logAdd('debug', ' ─────────▶︎ ' . __('Début de l\'actualisation manuelle', __FILE__));
+            $eqLogic->getInformations();
+            $eqLogic::logAdd('debug', ' ─────────▶︎ ' . __('Fin de l\'actualisation manuelle', __FILE__));
+            return;
+        }
+        $eqLogic::logAdd('debug', '| [WARNING] ' . __('Pas d\'action pour la commande execute', __FILE__) . ' : ' . $this->getLogicalId());
     }
 }

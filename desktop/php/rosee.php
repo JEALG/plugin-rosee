@@ -229,6 +229,14 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                     </select>
                                 </div>
                             </div>
+                            <div class="form-group">
+                                <label class="col-sm-4 control-label">{{Recopie des mesures}}
+                                    <sup><i class="fas fa-question-circle" title="{{Cocher pour recopier les mesures choisies ci-dessous (température, humidité, pression, vitesse du vent) dans des commandes info de l'équipement. Décoché : ces commandes ne sont pas créées, et celles déjà créées ne sont plus mises à jour (elles peuvent être supprimées).}}"></i></sup>
+                                </label>
+                                <div class="col-sm-6">
+                                    <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="copySourceCmd">{{Recopier les données des paramètres dans les commandes}}</label>
+                                </div>
+                            </div>
                             <div id="temperature" class="form-group" style="display:none">
                                 <label class="col-md-4 control-label">{{Température}}
                                     <sup><i class="fas fa-question-circle" title="{{(°C) Température}}"></i></sup>
@@ -241,6 +249,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="temperature"></span></div>
                             </div>
                             <div id="temperature_offset" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Offset Température}}
@@ -262,6 +271,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="humidite"></span></div>
                             </div>
                             <div id="pressure" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Pression Atmosphérique}}
@@ -275,6 +285,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="pression"></span></div>
                             </div>
                             <div id="wind" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Vitesse du Vent}}
@@ -288,6 +299,21 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="wind"></span></div>
+                            </div>
+                            <div id="wind_dir" class="form-group" style="display:none">
+                                <label class="col-sm-4 control-label">{{Direction du Vent}}
+                                    <sup><i class="fas fa-question-circle" title="{{(°) Direction d'où vient le vent (0 à 360° ou N, NE, E...). Facultatif : sert uniquement au widget (boussole), pas aux calculs.}}"></i></sup>
+                                </label>
+                                <div class="col-sm-6">
+                                    <div class="input-group">
+                                        <input type="text" class="eqLogicAttr form-control roundedLeft" data-l1key="configuration" data-l2key="wind_dir" placeholder="{{Direction du Vent}}">
+                                        <span class="input-group-btn">
+                                            <a class="btn btn-default listCmdInfoAny roundedRight" title="{{Rechercher une commande}}"><i class="fas fa-list-alt"></i></a>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="wind_dir"></span></div>
                             </div>
                             <div id="DPR" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Seuil de l'Alerte Rosée}}

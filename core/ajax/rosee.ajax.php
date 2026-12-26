@@ -24,6 +24,8 @@ try {
         throw new Exception(__('401 - {{Accès non autorisé}}', __FILE__));
     }
 
+    ajax::init();
+
     if (init('action') == 'getRosee') {
         $rosee = rosee::byId(init('id'));
         if (!is_object($rosee)) {
@@ -35,6 +37,21 @@ try {
             $cmd_info = utils::o2a($cmd);
             $cmd_info['value'] = $cmd->execCmd(null, 0);
             $return['cmd'][] = $cmd_info;
+        }
+        ajax::success($return);
+    }
+
+    // Valeur actuelle des commandes choisies dans la configuration (page de l'équipement) : clé du champ => valeur et unité, null si la commande est introuvable
+    if (init('action') == 'getValues') {
+        $values = json_decode((string) init('values'), true);
+        $return = array();
+        foreach ((is_array($values) ? $values : array()) as $key => $value) {
+            $cmd = cmd::byId(str_replace('#', '', jeedom::fromHumanReadable(trim((string) $value))));
+            // Lecture seule : uniquement les commandes info (une commande action ne doit jamais être exécutée ici)
+            if (is_object($cmd) && $cmd->getType() != 'info') {
+                $cmd = null;
+            }
+            $return[$key] = is_object($cmd) ? array('value' => (string) $cmd->execCmd(), 'unit' => $cmd->getUnite(), 'hist' => (int) $cmd->getIsHistorized()) : null;
         }
         ajax::success($return);
     }

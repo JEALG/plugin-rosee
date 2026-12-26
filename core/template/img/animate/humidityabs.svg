@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<style>
+@keyframes bob{0%,100%{transform:translateY(-1.5px)}50%{transform:translateY(2px)}}
+.bob{animation:bob 3s ease-in-out infinite}
+@keyframes wave{from{transform:translateX(-16px)}to{transform:translateX(0)}}
+.wave{animation:wave 2.4s linear infinite}
+.wave2{animation:wave 3.4s linear infinite reverse}
+</style>
+<g transform="translate(32 24) scale(1.55)"><g class="bob"><path d="M0 -11 C0 -11 -7.5 -1.5 -7.5 3.5 A7.5 7.5 0 0 0 7.5 3.5 C7.5 -1.5 0 -11 0 -11 Z" fill="#4f97e3" stroke="#2f6fb5" stroke-width="0.903226" stroke-linejoin="round"/><path d="M-3.5 2.5 A4 4 0 0 0 -1 6.5" fill="none" stroke="#ffffff" stroke-width="0.903226" stroke-linecap="round" opacity=".7"/></g></g><g fill="none" stroke="#28aabe" stroke-width="3" stroke-linecap="round"><path class="wave" d="M-16 48 q4 -4 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0"/><path class="wave2" d="M-16 56 q4 -4 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" opacity=".6"/></g></svg>
