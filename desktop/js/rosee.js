@@ -26,8 +26,77 @@ $('#div_pageContainer').off('click','.listCmdActionOther').on('click','.listCmdA
 	var el = $(this);
 	jeedom.cmd.getSelectModal({cmd: {type: 'info',subType : 'numeric'}}, function (result) {
 	  el.closest('.input-group').find('input').value(result.human);
+	  roseeShowValues();
 	});
 });
+
+// Direction du vent : info numérique (degrés) ou texte (N, NE...)
+$('#div_pageContainer').off('click','.listCmdInfoAny').on('click','.listCmdInfoAny', function () {
+	var el = $(this);
+	jeedom.cmd.getSelectModal({cmd: {type: 'info'}}, function (result) {
+	  el.closest('.input-group').find('input').value(result.human);
+	  roseeShowValues();
+	});
+});
+
+/*
+* Valeur actuelle des commandes choisies (température, humidité, pression, vent), affichée après chaque champ
+*/
+function roseeShowValues() {
+	var values = {};
+	document.querySelectorAll('.roseeValue').forEach(function (span) {
+		var input = document.querySelector('.eqLogicAttr[data-l1key=configuration][data-l2key=' + span.getAttribute('data-key') + ']');
+		var value = input ? input.value.trim() : '';
+		span.textContent = '';
+		span.className = 'roseeValue';
+		var hist = span.parentNode.querySelector('.roseeHist');
+		if (hist) hist.remove();
+		if (value !== '') values[span.getAttribute('data-key')] = value;
+	});
+	if (Object.keys(values).length === 0) return;
+	$.ajax({
+		type: 'POST',
+		url: 'plugins/rosee/core/ajax/rosee.ajax.php',
+		data: {action: 'getValues', values: JSON.stringify(values)},
+		dataType: 'json',
+		global: false,
+		success: function (data) {
+			if (data.state != 'ok') return;
+			Object.keys(data.result).forEach(function (key) {
+				var span = document.querySelector('.roseeValue[data-key=' + key + ']');
+				if (!span) return;
+				var result = data.result[key];
+				if (result === null) {
+					span.textContent = '{{Commande introuvable}}';
+					span.className = 'roseeValue label label-danger';
+				} else {
+					span.textContent = (result.value === '' ? '-' : result.value) + (result.unit ? ' ' + result.unit : '');
+					span.className = 'roseeValue label label-info';
+					// Historique de la pression (nécessaire au calcul de la tendance) : coche verte si activé, croix rouge sinon
+					// (icône précédente retirée : plusieurs demandes peuvent arriver pour le même champ)
+					var oldHist = span.parentNode.querySelector('.roseeHist');
+					if (oldHist) oldHist.remove();
+					if (key == 'pression' && $('.eqLogicAttr[data-l1key=configuration][data-l2key=type_calcul]').value() == 'tendance') {
+						var icon = document.createElement('i');
+						icon.className = 'roseeHist fas ' + (result.hist == 1 ? 'fa-check-circle' : 'fa-times-circle');
+						icon.style.color = (result.hist == 1) ? '#5cb85c' : '#d9534f';
+						icon.style.marginLeft = '6px';
+						icon.title = (result.hist == 1) ? '{{Historique de la commande activé}}' : '{{Historique de la commande non activé : nécessaire au calcul de la tendance}}';
+						span.parentNode.appendChild(icon);
+					}
+				}
+			});
+		}
+	});
+}
+
+// Saisie à la main d'une commande dans un champ
+$('#div_pageContainer').off('change', '.eqLogicAttr[data-l1key=configuration][data-l2key=temperature], .eqLogicAttr[data-l1key=configuration][data-l2key=humidite], .eqLogicAttr[data-l1key=configuration][data-l2key=pression], .eqLogicAttr[data-l1key=configuration][data-l2key=wind], .eqLogicAttr[data-l1key=configuration][data-l2key=wind_dir]').on('change', '.eqLogicAttr[data-l1key=configuration][data-l2key=temperature], .eqLogicAttr[data-l1key=configuration][data-l2key=humidite], .eqLogicAttr[data-l1key=configuration][data-l2key=pression], .eqLogicAttr[data-l1key=configuration][data-l2key=wind], .eqLogicAttr[data-l1key=configuration][data-l2key=wind_dir]', roseeShowValues);
+
+// Chargement de l'équipement (appelé par le core une fois les champs remplis)
+function printEqLogic(_eqLogic) {
+	roseeShowValues();
+}
 
 $('.eqLogicAttr[data-l1key=configuration][data-l2key=type_calcul]').on('change', function () {
 	if ($(this).value() == 'tendance' || $(this).value() == 'temperature') {
@@ -35,59 +104,40 @@ $('.eqLogicAttr[data-l1key=configuration][data-l2key=type_calcul]').on('change',
 	} else {
 		$('#img_device').attr("src", 'plugins/rosee/plugin_info/rosee_icon.png');
 	}
+	// Coche de l'historique de la pression : seulement pour le calcul Tendance
+	roseeShowValues();
 });
 
 $('#bt_autoDEL_eq').on('click', function () {
-	var dialog_title = '{{Recréer les commandes}}';
-	var dialog_message = '<form class="form-horizontal" onsubmit="return false;">';
-	dialog_title = '{{Recréer les commandes}}';
-	dialog_message += '<label class="lbl lbl-warning" for="name">{{Attention, cela va supprimer les commandes existantes.}}</label> ';
-	dialog_message += '</form>';
-	bootbox.dialog({
-		title: dialog_title,
-		message: dialog_message,
-		buttons: {
-			"{{Annuler}}": {
-				className: "btn-danger",
-				callback: function () {}
+	// Confirmation (jeeDialog du core) puis suppression des commandes de l'équipement
+	jeeDialog.confirm('{{Etes-vous sûr de vouloir récréer toutes les commandes ? Cela va supprimer les commandes existantes}}', function (result) {
+		if (!result) return;
+		$.ajax({
+			type: "POST",
+			url: "plugins/rosee/core/ajax/rosee.ajax.php",
+			data: {
+				action: "autoDEL_eq",
+				id: $('.eqLogicAttr[data-l1key=id]').value(),
 			},
-			success: {
-				label: "{{Démarrer}}",
-				className: "btn-success",
-				callback: function () {
-					bootbox.confirm('{{Etes-vous sûr de vouloir récréer toutes les commandes ? Cela va supprimer les commandes existantes}}', function (result) {
-						if (result) {
-							$.ajax({
-								type: "POST",
-								url: "plugins/rosee/core/ajax/rosee.ajax.php",
-								data: {
-									action: "autoDEL_eq",
-									id: $('.eqLogicAttr[data-l1key=id]').value(),
-								},
-								dataType: 'json',
-								error: function (request, status, error) {
-									handleAjaxError(request, status, error);
-								},
-								success: function (data) {
-									if (data.state != 'ok') {
-										$('#div_alert').showAlert({
-											message: data.result,
-											level: 'danger'
-										});
-										return;
-									}
-									$('.eqLogicDisplayCard[data-eqLogic_id=' + $('.eqLogicAttr[data-l1key=id]').value() + ']').click();
-									$('#div_alert').showAlert({
-										message: '{{Opération réalisée avec succès}}',
-										level: 'success'
-									});
-								}
-							});
-						}
+			dataType: 'json',
+			error: function (request, status, error) {
+				handleAjaxError(request, status, error);
+			},
+			success: function (data) {
+				if (data.state != 'ok') {
+					jeedomUtils.showAlert({
+						message: data.result,
+						level: 'danger'
 					});
+					return;
 				}
-			},
-		}
+				$('.eqLogicDisplayCard[data-eqLogic_id=' + $('.eqLogicAttr[data-l1key=id]').value() + ']').click();
+				jeedomUtils.showAlert({
+					message: '{{Opération réalisée avec succès}}',
+					level: 'success'
+				});
+			}
+		});
 	});
 });
 
@@ -100,6 +150,7 @@ $('#type_calcul').change(function () {
 	$('#step1').hide();
 	$('#step2').hide();
 	$('#wind').hide();
+	$('#wind_dir').hide();
 	switch ($("#type_calcul").val()) {
 		case 'rosee':
 			$('#humidite').show();
@@ -125,6 +176,7 @@ $('#type_calcul').change(function () {
 			$('#humidite').show();
 			$('#pressure').hide();
 			$('#wind').show();
+			$('#wind_dir').show();
 			$('#step1').show();
 			$('#step2').show();
 				break;
@@ -196,7 +248,7 @@ function addCmdToTable(_cmd) {
 		id: $('.eqLogicAttr[data-l1key=id]').value(),
 		filter: { type: 'info' },
 		error: function (error) {
-			$('#div_alert').showAlert({ message: error.message, level: 'danger' })
+			jeedomUtils.showAlert({ message: error.message, level: 'danger' })
 		},
 		success: function (result) {
 			tr.find('.cmdAttr[data-l1key=value]').append(result)

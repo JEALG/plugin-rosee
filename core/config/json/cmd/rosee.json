@@ -1,0 +1,230 @@
+{
+    // Commandes des équipements Rosée, créées dans cet ordre par rosee::createCommands (même format que les fichiers du plugin Freebox_OS).
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/rosee/core/config/json/cmd/rosee.json).
+    // Lignes commençant par // : commentaires, retirés avant la lecture (une virgule en fin de liste est acceptée).
+    //
+    // Clés d'une commande :
+    // - name : nom de la commande (texte à traduire)
+    // - logicalId : identifiant de la commande (ne jamais le changer sur une commande existante)
+    // - type : info ou action ; subtype : binary, numeric, string, other
+    // - template : widget de la commande (ex. core::line, default, rosee::tendance) ; unit : unité (commandes numériques)
+    // - generic_type : type générique (ex. WEATHER_TEMPERATURE, SIREN_STATE)
+    // - visible : commande affichée ; historized : commande historisée (jamais pour une commande string)
+    // - display : affichage de la commande
+    //   - icon : classes de l'icône (ex. fas fa-tint icon_blue)
+    //   - lineBefore : retour à la ligne avant le widget
+    //   - iconName : afficher l'icône et le nom ; hideName : nom masqué sur le widget
+    // - configuration : configuration de la commande
+    //   - min / max : valeurs minimale et maximale (commandes numériques)
+    //   - repeat : répétition des valeurs identiques "jamais" (true), false = "toujours"
+    //   - calcul : formule de calcul (ex. #value#*100) ; historizeRound : arrondi de l'historique
+    // - rosee : réglages propres au plugin (n'existent pas dans Jeedom)
+    //   - calculs : types de calcul (configuration type_calcul de l'équipement) qui créent la commande
+    //   - variant_cmd : valeurs remplaçant celles de la commande pour un type de calcul, mêmes clés et mêmes blocs (ex. "temperature": {"name": "{{Alerte Humidex}}"})
+    // Valeurs remplacées : %wind_unit% = unité de la commande de vitesse du vent (km/h si elle est en m/s ou sans unité).
+    // L'ordre des commandes suit ce fichier. Réglages de création seulement : une commande existante n'est jamais modifiée.
+    "commands": [
+        {
+            "name": "{{Humidité absolue}}",
+            "logicalId": "humidityabs_m3",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "g/m³",
+            "generic_type": "WEATHER_HUMIDITY",
+            "visible": true,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "givre", "humidityabs"]}
+        },
+        {
+            "name": "{{Pression de vapeur réelle}}",
+            "logicalId": "pressure_vapor",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "Pa",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "givre", "humidityabs"]}
+        },
+        {
+            "name": "{{Rapport de mélange}}",
+            "logicalId": "mixing_ratio",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "g/kg",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "givre", "humidityabs"]}
+        },
+        {
+            "name": "{{Alerte rosée}}",
+            "logicalId": "alert_1",
+            "type": "info",
+            "subtype": "binary",
+            "template": "core::line",
+            "generic_type": "SIREN_STATE",
+            "visible": true,
+            "configuration": {"repeat": true},
+            "rosee": {
+                "calculs": ["rosee_givre", "rosee", "temperature"],
+                "variant_cmd": {"temperature": {"name": "{{Pré Alerte Humidex}}"}}
+            }
+        },
+        {
+            "name": "{{Point de Rosée}}",
+            "logicalId": "rosee",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "°C",
+            "generic_type": "GENERIC_INFO",
+            "visible": true,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "rosee"]}
+        },
+        {
+            "name": "{{Alerte givre}}",
+            "logicalId": "alert_2",
+            "type": "info",
+            "subtype": "binary",
+            "template": "core::line",
+            "generic_type": "SIREN_STATE",
+            "visible": true,
+            "configuration": {"repeat": true},
+            "rosee": {
+                "calculs": ["rosee_givre", "givre", "temperature"],
+                "variant_cmd": {"temperature": {"name": "{{Alerte Humidex}}"}}
+            }
+        },
+        {
+            "name": "{{Point de Givrage}}",
+            "logicalId": "frost_point",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "°C",
+            "generic_type": "GENERIC_INFO",
+            "visible": true,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "givre"]}
+        },
+        {
+            "name": "{{Température ressentie}}",
+            "logicalId": "windchill",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "°C",
+            "generic_type": "GENERIC_INFO",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 1},
+            "rosee": {"calculs": ["temperature"]}
+        },
+        {
+            "name": "{{Indice de Chaleur (Humidex)}}",
+            "logicalId": "humidex",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "generic_type": "GENERIC_INFO",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 1},
+            "rosee": {"calculs": ["temperature"]}
+        },
+        {
+            "name": "{{Message}}",
+            "logicalId": "td",
+            "type": "info",
+            "subtype": "string",
+            "template": "default",
+            "generic_type": "WEATHER_CONDITION",
+            "visible": true,
+            "display": {"iconName": true},
+            "configuration": {"repeat": true},
+            "rosee": {
+                "calculs": ["rosee_givre", "givre", "tendance", "temperature"],
+                "variant_cmd": {"tendance": {"name": "{{Tendance}}"}}
+            }
+        },
+        {
+            "name": "{{Message numérique}}",
+            "logicalId": "td_num",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "generic_type": "GENERIC_INFO",
+            "visible": false,
+            "display": {"iconName": true},
+            "configuration": {"repeat": true, "min": 0, "max": 3},
+            "rosee": {
+                "calculs": ["rosee_givre", "givre", "tendance", "temperature"],
+                "variant_cmd": {
+                    "tendance": {"name": "{{Tendance numérique}}", "template": "rosee::tendance", "visible": true, "historized": true, "display": {"stats": true}, "configuration": {"min": "", "max": 5}},
+                    "temperature": {"configuration": {"min": -7, "max": 8}}
+                }
+            }
+        },
+        {
+            "name": "{{Température}}",
+            "logicalId": "temperature",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "°C",
+            "generic_type": "WEATHER_TEMPERATURE",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "rosee", "givre", "humidityabs", "temperature"]}
+        },
+        {
+            "name": "{{Pression Atmosphérique}}",
+            "logicalId": "pressure",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "hPa",
+            "generic_type": "WEATHER_PRESSURE",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "rosee", "givre", "humidityabs", "tendance"]}
+        },
+        {
+            "name": "dPdT",
+            "logicalId": "dPdT",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "hPa/h",
+            "generic_type": "GENERIC_INFO",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["tendance"]}
+        },
+        {
+            "name": "{{Humidité Relative}}",
+            "logicalId": "humidityrel",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "%",
+            "generic_type": "WEATHER_HUMIDITY",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["rosee_givre", "givre", "humidityabs", "temperature"]}
+        },
+        {
+            "name": "{{Vitesse du Vent}}",
+            "logicalId": "wind",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "%wind_unit%",
+            "generic_type": "WEATHER_WIND_SPEED",
+            "visible": false,
+            "configuration": {"repeat": true, "historizeRound": 2},
+            "rosee": {"calculs": ["temperature"]}
+        },
+    ]
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<style>
+@keyframes merc{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
+.merc{transform-box:view-box;transform-origin:32px 48px;animation:merc 4s ease-in-out infinite}
+@keyframes heat{0%,100%{opacity:.2;transform:translateY(2px)}50%{opacity:1;transform:translateY(-2px)}}
+.heat{animation:heat 2.6s ease-in-out infinite}
+</style>
+<path d="M26 10 A6 6 0 0 1 38 10 V39.5 A10.5 10.5 0 1 1 26 39.5 Z" fill="#3a3d44" stroke="#cfd8e3" stroke-width="1.8" stroke-linejoin="round"/><rect class="merc" x="29.5" y="12" width="5" height="36" rx="2.5" fill="#ff9f43"/><circle cx="32" cy="48" r="7" fill="#ff9f43" stroke="#e07b20" stroke-width="1"/><g stroke="#cfd8e3" stroke-width="1.6" stroke-linecap="round"><line x1="41" y1="12" x2="46" y2="12"/><line x1="41" y1="18" x2="44" y2="18"/><line x1="41" y1="24" x2="46" y2="24"/><line x1="41" y1="30" x2="44" y2="30"/><line x1="41" y1="36" x2="46" y2="36"/></g><g class="heat" fill="none" stroke="#ff9f43" stroke-width="1.8" stroke-linecap="round"><path d="M12 22 q-3 4 0 8 t0 8"/><path d="M18 16 q-3 4 0 8 t0 8" opacity=".7"/></g></svg>

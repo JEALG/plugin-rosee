@@ -1,0 +1,328 @@
+<div class="eqLogic eqLogic-widget mtw-widget mtw-mobile #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-meteo="#meteo_data#" style="#style#">
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="mtw-body"></div>
+	<script>
+		(function() {
+			// Styles du widget (desktop/css/meteo_widget.css du plugin), chargés une seule fois par page et par plugin
+			if (!document.getElementById('mtw-widget-css-#meteo_plugin#')) {
+				var css = document.createElement('link');
+				css.id = 'mtw-widget-css-#meteo_plugin#';
+				css.rel = 'stylesheet';
+				css.href = '#meteo_css#'; // adresse avec la version (date du fichier) : nouveau style chargé après une mise à jour
+				document.head.appendChild(css);
+			}
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir : exécute la commande "refresh" de l'équipement ; icône retirée si l'équipement n'a pas de commande "refresh"
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' === '') {
+					refresh.remove();
+				} else {
+					refresh.onclick = function(event) {
+						event.stopPropagation();
+						jeedom.cmd.execute({id: '#refresh_id#'});
+					};
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-meteo') || '{}'); } catch (e) { return; }
+			var T = d.txt || {};
+			var body = root.querySelector('.mtw-body');
+			var el = function(tag, css, text) {
+				var node = document.createElement(tag);
+				if (css) node.className = css;
+				if (text !== undefined) node.textContent = text;
+				return node;
+			};
+			// Valeurs : fonctions de mise à jour par commande info (commandes de l'équipement et commandes des mesures choisies dans la configuration)
+			var val = {}, painters = {};
+			var watch = function(ref, paint) {
+				if (!ref) return;
+				if (!(ref.id in val)) val[ref.id] = ref.value;
+				if (!painters[ref.id]) {
+					painters[ref.id] = [];
+					jeedom.cmd.addUpdateFunction(ref.id, function(_options) {
+						if (!document.body.contains(root)) return;
+						val[ref.id] = String(_options.value);
+						painters[ref.id].forEach(function(fn) { fn(); });
+					});
+				}
+				painters[ref.id].push(paint);
+			};
+			var get = function(ref) { return ref ? String(val[ref.id] !== undefined ? val[ref.id] : ref.value).trim() : ''; };
+			// Texte d'une valeur : Oui / Non (binaire), arrondi (numérique), unité
+			var text = function(item) {
+				if (item.text !== undefined) return item.text;
+				var value = get(item.ref);
+				if (value === '') return '';
+				if (item.binary) return (value == 1) ? T.yes : T.no;
+				if (item.round !== undefined && value !== '' && !isNaN(parseFloat(value))) value = String(parseFloat(parseFloat(value).toFixed(item.round)));
+				return value + (item.unit ? ' ' + item.unit : '');
+			};
+			// Historique : pas de fenêtre Historique sur le mobile
+			var historyLink = function() {};
+			// Thème sombre de Jeedom : icônes de la tendance en version sombre
+			var dark = function() {
+				return /dark/i.test(document.body.getAttribute('data-theme') || '');
+			};
+			// Statistiques (option du core) : min | moyenne | max sur la période de calcul, tendance
+			var statsNode = function(item) {
+				if (!item.stats) return null;
+				var node = el('span', 'mtw-stats', item.stats.min + ' | ' + item.stats.avg + ' | ' + item.stats.max);
+				node.title = T.stats.replace('%s', item.stats.hours);
+				return node;
+			};
+			// Tendance (commande historisée) : petite icône après la valeur, sens au survol
+			var trendNode = function(item) {
+				if (!item.trend) return null;
+				var node = el('i', item.trend.icon + ' mtw-trendicon' + (item.trend.up ? ' mtw-up' : (item.trend.down ? ' mtw-down' : '')));
+				node.title = item.trend.up ? T.trendUp : (item.trend.down ? T.trendDown : T.trendStable);
+				return node;
+			};
+			// Valeur et sa tendance dans un même bloc
+			var withTrend = function(node, item) {
+				var trend = trendNode(item);
+				if (!trend) return node;
+				var box = el('span', 'mtw-valtrend');
+				box.appendChild(node);
+				box.appendChild(trend);
+				return box;
+			};
+			// Direction du vent : degrés (0 à 360) ou point cardinal (texte traduit ou anglais) en degrés
+			var DIRS = String(T.dirs || '').split(',');
+			var DIRS_EN = 'N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSW,SW,WSW,W,WNW,NW,NNW'.split(',');
+			var degrees = function(value) {
+				value = String(value).trim();
+				if (value === '') return null;
+				if (!isNaN(parseFloat(value)) && isFinite(value)) return ((parseFloat(value) % 360) + 360) % 360;
+				var index = DIRS.indexOf(value.toUpperCase());
+				if (index < 0) index = DIRS_EN.indexOf(value.toUpperCase());
+				return (index < 0) ? null : index * 22.5;
+			};
+			// Boussole : cercle, N en haut, flèche dans le sens où va le vent ; à côté : point cardinal et degrés en toutes lettres
+			var compass = function(item) {
+				var box = el('span', 'mtw-dirbox');
+				var dirText = el('span', 'mtw-dirtext');
+				var NS = 'http://www.w3.org/2000/svg';
+				var svg = document.createElementNS(NS, 'svg');
+				svg.setAttribute('viewBox', '0 0 40 42');
+				svg.setAttribute('class', 'mtw-compass');
+				var add = function(parent, tag, attrs, content) {
+					var node = document.createElementNS(NS, tag);
+					for (var key in attrs) node.setAttribute(key, attrs[key]);
+					if (content) node.textContent = content;
+					parent.appendChild(node);
+					return node;
+				};
+				add(svg, 'text', {x: 20, y: 7, 'class': 'mtw-compass-n'}, DIRS[0] || 'N');
+				add(svg, 'circle', {cx: 20, cy: 25, r: 15, 'class': 'mtw-compass-ring'});
+				var needle = add(svg, 'g', {'class': 'mtw-compass-needle'});
+				add(needle, 'path', {d: 'M20 13 L26 32 L20 28 L14 32 Z'});
+				historyLink(svg, item.dir);
+				var paint = function() {
+					var raw = get(item.dir);
+					var deg = degrees(raw);
+					needle.style.display = (deg === null) ? 'none' : '';
+					dirText.textContent = '';
+					if (deg === null) return;
+					needle.setAttribute('transform', 'rotate(' + ((deg + 180) % 360) + ' 20 25)');
+					var name = DIRS[Math.round(deg / 22.5) % 16] || '';
+					var label = (item.dirLabel ? item.dirLabel + ' : ' : '') + name + ' (' + Math.round(deg) + '°)';
+					var title = svg.querySelector('title') || add(svg, 'title', {});
+					title.textContent = label;
+					dirText.textContent = name + ' ' + Math.round(deg) + '°';
+					dirText.title = label;
+				};
+				paint();
+				watch(item.dir, paint);
+				box.appendChild(svg);
+				box.appendChild(dirText);
+				return box;
+			};
+			// Valeur d'une ligne, mise à jour en direct ; alerte active (binaire à 1) : classe mtw-on
+			var live = function(node, item, onNode) {
+				historyLink(node, item.ref);
+				var paint = function() {
+					node.textContent = text(item);
+					(onNode || node).classList.toggle('mtw-on', !!item.binary && get(item.ref) == 1);
+				};
+				paint();
+				watch(item.ref, paint);
+			};
+			// En-tête météo : grande icône (icône de la tendance pour le calcul Tendance), type de calcul, valeur principale, message, mesures
+			var H = d.head || {};
+			var hero = el('div', 'mtw-hero');
+			var art = el('div', 'mtw-art');
+			if (H.tendance) {
+				var icon = el('img', 'mtw-tendance');
+				icon.alt = '';
+				historyLink(icon, H.tendance);
+				// Pas de tendance valide (0 à 5) : point d'interrogation à la place de l'icône
+				var unknown = el('i', 'fas fa-question-circle mtw-ico mtw-ico-unknown');
+				var paintIcon = function() {
+					var value = parseInt(get(H.tendance), 10);
+					var valid = !isNaN(value) && value >= 0 && value <= 5;
+					icon.style.display = valid ? '' : 'none';
+					unknown.style.display = valid ? 'none' : '';
+					if (valid) icon.src = H.img + value + (dark() ? '_dark.svg' : '_light.svg');
+					icon.title = (H.texts && H.texts[value]) || '';
+				};
+				paintIcon();
+				watch(H.tendance, paintIcon);
+				art.appendChild(icon);
+				art.appendChild(unknown);
+			} else if (H.icon) {
+				// Image animée du type de calcul (version claire ou sombre), sinon icône ; aucune valeur principale : point d'interrogation
+				var heroArt = el('i', '');
+				var heroImg = null;
+				if (H.art) {
+					heroImg = el('img', 'mtw-img mtw-img-' + H.calcul);
+					heroImg.alt = '';
+					art.appendChild(heroImg);
+				}
+				var paintArt = function() {
+					var known = (H.mains || []).some(function(item) { return get(item.ref) !== ''; });
+					if (heroImg) {
+						heroImg.style.display = known ? '' : 'none';
+						if (known) heroImg.src = H.art + (dark() ? '_dark.svg' : '.svg');
+					}
+					heroArt.className = known ? (heroImg ? '' : H.icon + ' mtw-ico mtw-ico-' + H.calcul) : 'fas fa-question-circle mtw-ico mtw-ico-unknown';
+					heroArt.style.display = (known && heroImg) ? 'none' : '';
+				};
+				paintArt();
+				(H.mains || []).forEach(function(item) { watch(item.ref, paintArt); });
+				art.appendChild(heroArt);
+			}
+			// Changement de thème de Jeedom (automatique selon l'heure) : image de l'autre thème
+			if (window.MutationObserver && (H.tendance || H.art)) {
+				new MutationObserver(function() {
+					if (!document.body.contains(root)) return;
+					if (H.tendance) paintIcon();
+					else paintArt();
+				}).observe(document.body, {attributes: true, attributeFilter: ['data-theme']});
+			}
+			hero.appendChild(art);
+			var main = el('div', 'mtw-main');
+			main.appendChild(el('div', 'mtw-type', H.label || ''));
+			// Valeurs principales : une grande valeur, ou plusieurs côte à côte avec leur nom (température ressentie et humidex)
+			var mains = H.mains || [];
+			if (mains.length) {
+				var bigs = el('div', 'mtw-bigs');
+				mains.forEach(function(item) {
+					var block = el('div', 'mtw-bigblock');
+					var big = el('div', 'mtw-big');
+					big.title = item.label;
+					live(big, item);
+					block.appendChild(withTrend(big, item));
+					if (mains.length > 1) block.appendChild(el('div', 'mtw-biglabel', item.label));
+					var stats = statsNode(item);
+					if (stats) block.appendChild(stats);
+					bigs.appendChild(block);
+				});
+				main.appendChild(bigs);
+			}
+			// Couleur de confort (message numérique -7 à 8 de la température ressentie) : du bleu (grand froid) au rouge (forte chaleur)
+			var comfort = function(value) {
+				var colors = {'-7': '#5f3dc4', '-6': '#3b5bdb', '-5': '#1c7ed6', '-4': '#339af0', '-3': '#4dabf7', '-2': '#74c0fc', '-1': '#66d9e8',
+					'1': '#3bc9db', '2': '#40c057', '3': '#69db7c', '4': '#fcc419', '5': '#ff922b', '6': '#f76707', '7': '#e03131', '8': '#c2255c'};
+				return colors[String(value)] || '';
+			};
+			if (H.message) {
+				var message = el('div', 'mtw-msg');
+				live(message, H.message);
+				main.appendChild(message);
+			}
+			// Échelle de confort : barre du froid au chaud, curseur sur le niveau actuel, icône de l'en-tête de la même couleur
+			if (H.scale) {
+				var scale = el('div', 'mtw-scale');
+				scale.appendChild(el('span', 'mtw-scale-end', T.cold));
+				var bar = el('span', 'mtw-scale-bar');
+				var cursor = el('span', 'mtw-scale-cursor');
+				bar.appendChild(cursor);
+				scale.appendChild(bar);
+				scale.appendChild(el('span', 'mtw-scale-end', T.hot));
+				historyLink(bar, H.scale.ref);
+				var heroIcon = art.querySelector('i');
+				var paintScale = function() {
+					var value = parseInt(get(H.scale.ref), 10);
+					cursor.style.display = isNaN(value) ? 'none' : '';
+					if (isNaN(value)) return;
+					var percent = (Math.max(H.scale.min, Math.min(H.scale.max, value)) - H.scale.min) / (H.scale.max - H.scale.min) * 100;
+					cursor.style.left = percent + '%';
+					cursor.style.background = comfort(value);
+					if (heroIcon) heroIcon.style.color = comfort(value);
+				};
+				paintScale();
+				watch(H.scale.ref, paintScale);
+				main.appendChild(scale);
+			}
+			// Mesures choisies dans la configuration : blocs côte à côte (icône colorée, valeur en grand, nom en dessous)
+			if ((d.measures || []).length) {
+				var line = el('div', 'mtw-measures');
+				d.measures.forEach(function(item) {
+					var chip = el('div', 'mtw-chip');
+					chip.title = item.label;
+					if (item.dir) {
+						chip.appendChild(compass(item));
+					} else if (item.icon) {
+						chip.appendChild(el('i', item.icon));
+					}
+					var value = el('span', 'mtw-chip-value');
+					live(value, item);
+					chip.appendChild(withTrend(value, item));
+					chip.appendChild(el('span', 'mtw-chip-label', item.label));
+					line.appendChild(chip);
+				});
+				main.appendChild(line);
+			}
+			hero.appendChild(main);
+			body.appendChild(hero);
+			// Alertes : carte par alerte (icône du phénomène, nom, état) ; alerte en cours : carte colorée selon son niveau, icône qui pulse
+			if ((d.alerts || []).length) {
+				var cards = el('div', 'mtw-alerts');
+				d.alerts.forEach(function(item) {
+					var card = el('div', 'mtw-alert mtw-level-' + (item.level || 'danger'));
+					historyLink(card, item.ref);
+					var badge = el('span', 'mtw-alert-icon');
+					badge.appendChild(el('i', item.icon || 'fas fa-bell'));
+					card.appendChild(badge);
+					var texts = el('div', 'mtw-alert-text');
+					texts.appendChild(el('span', 'mtw-alert-name', item.label));
+					var state = el('span', 'mtw-alert-state');
+					texts.appendChild(state);
+					card.appendChild(texts);
+					var paint = function() {
+						var on = get(item.ref) == 1;
+						card.classList.toggle('mtw-on', on);
+						state.textContent = on ? T.alertOn : T.alertOff;
+					};
+					paint();
+					watch(item.ref, paint);
+					cards.appendChild(card);
+				});
+				body.appendChild(cards);
+			}
+			// Autres résultats : tuiles (icône, valeur, libellé, statistiques)
+			if ((d.tiles || []).length) {
+				var grid = el('div', 'mtw-tiles');
+				d.tiles.forEach(function(item) {
+					var tile = el('div', 'mtw-tile');
+					if (item.icon) tile.appendChild(el('i', item.icon));
+					var value = el('div', 'mtw-tile-value');
+					live(value, item);
+					tile.appendChild(withTrend(value, item));
+					tile.appendChild(el('div', 'mtw-tile-label', item.label));
+					var stats = statsNode(item);
+					if (stats) tile.appendChild(stats);
+					grid.appendChild(tile);
+				});
+				body.appendChild(grid);
+			}
+		})();
+	</script>
+</div>
