@@ -1,4 +1,6 @@
-<div class="eqLogic eqLogic-widget mtw-widget mtw-mobile #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-meteo="#meteo_data#" style="#style#">
+<div class="eqLogic eqLogic-widget mtw-widget mtw-mobile #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="#style#">
+	<!-- Données du widget dans un élément interne : au redessin (refreshWidget), le core garde le div .eqLogic et ses anciens attributs, seul son contenu est remplacé -->
+	<div class="mtw-data" hidden data-meteo="#meteo_data#"></div>
 	<center class="widget-name">
 		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
 		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
@@ -7,6 +9,24 @@
 	<div class="mtw-body"></div>
 	<script>
 		(function() {
+			// Mises à jour en direct des commandes info : le core (jeedom.cmd.addUpdateFunction) ignore une fonction dont le texte est identique
+			// à une fonction déjà enregistrée pour la commande ; après un redessin du widget, la nouvelle fonction serait refusée et l'ancienne
+			// viserait des éléments retirés de la page. Une seule fonction commune par commande (acceptée une fois), qui appelle les fonctions
+			// des widgets affichés ; celles dont l'élément n'est plus dans la page sont retirées
+			if (!window.mtwWatch) {
+				window.mtwWatchers = {};
+				window.mtwWatchDispatch = function(_options) {
+					var id = String(_options.cmd_id);
+					window.mtwWatchers[id] = (window.mtwWatchers[id] || []).filter(function(w) { return document.body.contains(w.el); });
+					window.mtwWatchers[id].forEach(function(w) { w.fn(_options); });
+				};
+				window.mtwWatch = function(_id, _el, _fn) {
+					if (!_id) return;
+					_id = String(_id);
+					(window.mtwWatchers[_id] = window.mtwWatchers[_id] || []).push({el: _el, fn: _fn});
+					jeedom.cmd.addUpdateFunction(_id, window.mtwWatchDispatch);
+				};
+			}
 			// Styles du widget (desktop/css/meteo_widget.css du plugin), chargés une seule fois par page et par plugin
 			if (!document.getElementById('mtw-widget-css-#meteo_plugin#')) {
 				var css = document.createElement('link');
@@ -30,7 +50,7 @@
 				}
 			}
 			var d = {};
-			try { d = JSON.parse(root.getAttribute('data-meteo') || '{}'); } catch (e) { return; }
+			try { d = JSON.parse(root.querySelector('.mtw-data').getAttribute('data-meteo') || '{}'); } catch (e) { return; }
 			var T = d.txt || {};
 			var body = root.querySelector('.mtw-body');
 			var el = function(tag, css, text) {
@@ -46,8 +66,7 @@
 				if (!(ref.id in val)) val[ref.id] = ref.value;
 				if (!painters[ref.id]) {
 					painters[ref.id] = [];
-					jeedom.cmd.addUpdateFunction(ref.id, function(_options) {
-						if (!document.body.contains(root)) return;
+					window.mtwWatch(ref.id, root.querySelector('.mtw-data'), function(_options) {
 						val[ref.id] = String(_options.value);
 						painters[ref.id].forEach(function(fn) { fn(); });
 					});
