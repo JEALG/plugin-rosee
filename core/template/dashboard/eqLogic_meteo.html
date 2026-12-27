@@ -282,6 +282,7 @@
 				main.appendChild(scale);
 			}
 			// Mesures choisies dans la configuration : blocs côte à côte (icône colorée, valeur en grand, nom en dessous)
+			var measuresLine = null;
 			if ((d.measures || []).length) {
 				var line = el('div', 'mtw-measures');
 				d.measures.forEach(function(item) {
@@ -298,10 +299,12 @@
 					chip.appendChild(el('span', 'mtw-chip-label', item.label));
 					line.appendChild(chip);
 				});
-				main.appendChild(line);
+				measuresLine = line;
 			}
 			hero.appendChild(main);
 			body.appendChild(hero);
+			// Mesures sous l'en-tête, sur toute la largeur de la tuile (grande image alignée sur les valeurs principales, pas sur les mesures)
+			if (measuresLine) body.appendChild(measuresLine);
 			// Alertes : carte par alerte (icône du phénomène, nom, état) ; alerte en cours : carte colorée selon son niveau, icône qui pulse
 			if ((d.alerts || []).length) {
 				var cards = el('div', 'mtw-alerts');

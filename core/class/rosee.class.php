@@ -327,6 +327,10 @@ class rosee extends eqLogic
             $cmd = cmd::byId(str_replace('#', '', (string) $this->getConfiguration($key)));
             if (is_object($cmd)) {
                 $measure = $item($cmd, $labels[$key], $source[0]);
+                // Pression annoncée en Pa mais valeur en hPa (plugins Netatmo, Météo) : unité hPa affichée
+                if ($key == 'pression' && $measure['unit'] == 'Pa' && is_numeric($cmd->execCmd()) && $cmd->execCmd() < 2000) {
+                    $measure['unit'] = 'hPa';
+                }
                 // Direction du vent (facultative, uniquement pour le widget) : boussole à la place de l'icône du vent
                 $dirCmd = ($key == 'wind') ? cmd::byId(str_replace('#', '', (string) $this->getConfiguration('wind_dir'))) : null;
                 if (is_object($dirCmd)) {
