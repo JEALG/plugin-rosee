@@ -69,7 +69,7 @@
             "configuration": {"repeat": true},
             "rosee": {
                 "calculs": ["rosee_givre", "rosee", "temperature"],
-                "variant_cmd": {"temperature": {"name": "{{Pré Alerte Humidex}}"}}
+                "variant_cmd": {"temperature": {"name": "{{Préalerte Humidex}}"}}
             }
         },
         {

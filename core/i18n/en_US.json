@@ -1,11 +1,9 @@
 {
     "plugins\/rosee\/core\/ajax\/rosee.ajax.php": {
-        "401 - {{Accès non autorisé}}": "401 - {{Unauthorized access}}",
-        "Accès non autorisé": "Unauthorized access",
-        "Aucune méthode correspondante à": "No corresponding method for",
-        "Plugin inconnu vérifier l\\'id": "Unknown plugin check l\\'id",
-        "Rosée eqLogic non trouvé : ": "Dew eqLogic not found :",
-        "{{Aucune méthode correspondante à}} : ": "{{No corresponding method to}} :"
+        "401 - Accès non autorisé": "401 - Unauthorized Access",
+        "Aucune méthode correspondante à : ": "No method corresponding to: ",
+        "Plugin inconnu, vérifier l\\'ID": "Unknown plugin, check the ID",
+        "Rosée eqLogic non trouvé : ": "Dew eqLogic not found :"
     },
     "plugins\/rosee\/core\/class\/rosee.class.php": {
         "Alerte en cours": "Alert in progress",
@@ -23,7 +21,7 @@
         "Calcul du point de rosée": "Dew point calculation",
         "Cas Actuel N°": "Current case no",
         "Chaud": "Hot",
-        "Configuration :": "Configuration :",
+        "Configuration :": "Configuration:",
         "Coup de chaleur imminent (danger de mort).": "Imminent heat stroke (life-threatening).",
         "Création Commande": "Command creation",
         "Création des commandes": "Commands creation",
@@ -35,7 +33,6 @@
         "Détails des équipements": "Equipment details",
         "En baisse": "Falling",
         "En hausse": "Rising",
-        "Etat alerte rosée": "Dew alert status",
         "Faible risque de gelures": "Low risk of frostbite",
         "Faible risque de gelures et d’hypothermie": "Low risk of frostbite and hypothermia",
         "Fichier de description des commandes illisible": "Unreadable command description file",
@@ -70,7 +67,7 @@
         "Offset Température": "Offset Temperature",
         "Ordre": "Order",
         "Oui": "Yes",
-        "Pas d\\'action pour la commande execute": "No action for execute command",
+        "Pas d\\'action pour la commande exécutée": "No action for the executed command",
         "Pas d\\'alerte": "No alert",
         "Pas de risque de gelures ni d’hypothermie (pour une exposition normale)": "No risk of frostbite or hypothermia (for normal exposure)",
         "Point de Givrage": "Icing Point",
@@ -92,7 +89,7 @@
         "Sensation d\\'inconfort assez grande. Prudence. Ralentir certaines activités en plein air.": "Fairly high level of discomfort. Use caution. Slow down some outdoor activities.",
         "Sensation d\\'inconfort généralisée. Danger. Éviter les efforts.": "Generalized feeling of discomfort. Danger. Avoid exertion.",
         "Sensation d\\'inconfort plus ou moins grande": "Varying degrees of discomfort",
-        "Sensation de bien être": "A feeling of well-being",
+        "Sensation de bien-être": "A feeling of well-being",
         "Sensation de frais ou de froid": "Feeling cool or cold",
         "Seuil Alerte Haute": "High alert threshold",
         "Seuil Alerte Haute Humidex": "Humidex high alert threshold",
@@ -116,7 +113,7 @@
         "Type de générique": "Generic type",
         "Variable": "Variable",
         "Vitesse du Vent": "Wind speed",
-        "Volume specifique [variable : v]": "Specific volume [variable : v]",
+        "Volume spécifique [variable : v]": "Specific volume [variable : v]",
         "Vérifier l\\'équipement source": "Check the source device",
         "doit être activé": "must be activated",
         "doit être un nombre": "must be a number",
@@ -129,7 +126,8 @@
         "nulle, calcul avec": "is zero, calculation with",
         "pour l\\'équipement": "for equipment",
         "trop faible pour le calcul": "too low for the calculation",
-        "valeur par défaut": "default value"
+        "valeur par défaut": "default value",
+        "État alerte rosée": "Dew alert status"
     },
     "plugins\/rosee\/core\/config\/json\/cmd\/rosee.json": {
         "Alerte Humidex": "Humidex alert",
@@ -144,7 +142,7 @@
         "Point de Rosée": "Dew point",
         "Pression Atmosphérique": "Atmospheric pressure",
         "Pression de vapeur réelle": "Actual steam pressure",
-        "Pré Alerte Humidex": "Humidex Pre-Alert",
+        "Préalerte Humidex": "Humidex Pre-Alert",
         "Rapport de mélange": "Mixing ratio",
         "Température": "Temperature",
         "Température ressentie": "Feeling temperature",
@@ -161,7 +159,6 @@
         "Commande information liée": "Command related information",
         "Commande introuvable": "Command not found",
         "Configuration avancée": "Advanced configuration",
-        "Etes-vous sûr de vouloir récréer toutes les commandes ? Cela va supprimer les commandes existantes": "Are you sure you want to recreate all the commands? This will delete the existing commands",
         "Historique de la commande activé": "Command history enabled",
         "Historique de la commande non activé : nécessaire au calcul de la tendance": "Command history not enabled: required for the trend calculation",
         "Historiser": "Historize",
@@ -177,7 +174,8 @@
         "Supprimer la commande": "Delete command",
         "Tester": "Test",
         "Unité": "Unit",
-        "Valider": "Validate"
+        "Valider": "Validate",
+        "Êtes-vous sûr de vouloir recréer toutes les commandes ? Cela va supprimer les commandes existantes": "Are you sure you want to recreate all the commands? This will delete the existing commands"
     },
     "plugins\/rosee\/desktop\/php\/rosee.php": {
         "(%) Humidité Relative": "(%) Relative humidity",
@@ -185,7 +183,7 @@
         "(km\/h) Vitesse du vent": "(km\/h) Wind speed",
         "(°) Direction d'où vient le vent (0 à 360° ou N, NE, E...). Facultatif : sert uniquement au widget (boussole), pas aux calculs.": "(°) Direction the wind comes from (0 to 360° or N, NE, E...). Optional: used only by the widget (compass), not by the calculations.",
         "(°C) Seuil de déclenchement de l'alerte inconfort de l'indice de température, 40°C par défaut (seuil de danger)": "(°C) Temperature index discomfort alert threshold, default 40°C (danger threshold)",
-        "(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°) A ajuster en fonction des observations locales.": "(°C) Dew alarm trigger threshold, default 2°C (dew point depression T°-Tr°) To be adjusted according to local observations.",
+        "(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°). À ajuster en fonction des observations locales.": "(°C) Dew alarm trigger threshold, default 2°C (dew point depression T°-Tr°) To be adjusted according to local observations.",
         "(°C) Seuil de déclenchement de la préalerte inconfort de l'indice de température, 30°C par défaut": "(°C) Threshold for triggering the temperature index discomfort pre-alert, default value 30°C",
         "(°C) Température": "(°C) Temperature",
         "30": "30",
@@ -265,6 +263,8 @@
         "Correction de l\\'Arrondi (Nombre de décimale) pour": "Rounding correction (number of decimal places) for",
         "Correction de la formule de calcul": "Correction of the calculation formula",
         "Mise en place des nouveautés": "Implementation of new features",
+        "Nom de commande corrigé": "Command name corrected",
+        "Nom de commande non corrigé": "Command name not corrected",
         "Par la formule": "With the",
         "Par la valeur": "By value",
         "Recopie des mesures": "Measurements copy",

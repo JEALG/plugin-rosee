@@ -1,11 +1,9 @@
 {
     "plugins\/rosee\/core\/ajax\/rosee.ajax.php": {
-        "401 - {{Accès non autorisé}}": "401 - {{Unberechtigter Zugriff}}",
-        "Accès non autorisé": "Unautorisierter Zugriff",
-        "Aucune méthode correspondante à": "Keine passende Methode zu",
-        "Plugin inconnu vérifier l\\'id": "Plugin unbekannt überprüfen l'id",
-        "Rosée eqLogic non trouvé : ": "EqLogic-Tau nicht gefunden :",
-        "{{Aucune méthode correspondante à}} : ": "{{Keine passende Methode zu}} :"
+        "401 - Accès non autorisé": "401 - Nicht autorisierter Zugriff",
+        "Aucune méthode correspondante à : ": "Keine passende Methode zu : ",
+        "Plugin inconnu, vérifier l\\'ID": "Plugin unbekannt überprüfen l'id",
+        "Rosée eqLogic non trouvé : ": "EqLogic-Tau nicht gefunden :"
     },
     "plugins\/rosee\/core\/class\/rosee.class.php": {
         "Alerte en cours": "Alarm aktiv",
@@ -35,7 +33,6 @@
         "Détails des équipements": "Gerätedetails",
         "En baisse": "Fallend",
         "En hausse": "Steigend",
-        "Etat alerte rosée": "Status Tauwarnung",
         "Faible risque de gelures": "Geringes Risiko von Erfrierungen",
         "Faible risque de gelures et d’hypothermie": "Geringes Risiko von Erfrierungen und Unterkühlung",
         "Fichier de description des commandes illisible": "Befehlsbeschreibungsdatei nicht lesbar",
@@ -70,7 +67,7 @@
         "Offset Température": "Offset Temperatur",
         "Ordre": "Reihenfolge",
         "Oui": "Ja",
-        "Pas d\\'action pour la commande execute": "Keine Aktion für den Befehl execute",
+        "Pas d\\'action pour la commande exécutée": "Keine Aktion für den Befehl execute",
         "Pas d\\'alerte": "Kein Alarm",
         "Pas de risque de gelures ni d’hypothermie (pour une exposition normale)": "Kein Risiko von Erfrierungen oder Unterkühlung (bei normaler Exposition)",
         "Point de Givrage": "Vereisungspunkt",
@@ -92,7 +89,7 @@
         "Sensation d\\'inconfort assez grande. Prudence. Ralentir certaines activités en plein air.": "Ziemlich großes Unbehagen. Lassen Sie Vorsicht walten. Verlangsamen Sie einige Aktivitäten im Freien.",
         "Sensation d\\'inconfort généralisée. Danger. Éviter les efforts.": "Allgemeines Gefühl des Unbehagens. Gefahr. Vermeiden von Anstrengungen.",
         "Sensation d\\'inconfort plus ou moins grande": "Mehr oder weniger starkes Unwohlsein",
-        "Sensation de bien être": "Gefühl des Wohlbefindens",
+        "Sensation de bien-être": "Gefühl des Wohlbefindens",
         "Sensation de frais ou de froid": "Frisches oder kaltes Gefühl",
         "Seuil Alerte Haute": "Schwelle Hoher Alarm",
         "Seuil Alerte Haute Humidex": "Hohe Humidex-Alarmschwelle",
@@ -116,7 +113,7 @@
         "Type de générique": "Art des Vorspanns",
         "Variable": "Umlaufend",
         "Vitesse du Vent": "Windgeschwindigkeit",
-        "Volume specifique [variable : v]": "Spezifische Lautstärke [Variable: v]",
+        "Volume spécifique [variable : v]": "Spezifische Lautstärke [Variable: v]",
         "Vérifier l\\'équipement source": "Quellgerät überprüfen",
         "doit être activé": "muss aktiviert werden",
         "doit être un nombre": "muss eine Zahl sein",
@@ -129,7 +126,8 @@
         "nulle, calcul avec": "ist null, Berechnung mit",
         "pour l\\'équipement": "für die Ausstattung",
         "trop faible pour le calcul": "zu niedrig für die Berechnung",
-        "valeur par défaut": "Standardwert"
+        "valeur par défaut": "Standardwert",
+        "État alerte rosée": "Status Tauwarnung"
     },
     "plugins\/rosee\/core\/config\/json\/cmd\/rosee.json": {
         "Alerte Humidex": "Humidex-Alarm",
@@ -144,7 +142,7 @@
         "Point de Rosée": "Taupunkt",
         "Pression Atmosphérique": "Atmosphärischer Druck",
         "Pression de vapeur réelle": "Tatsächlicher Dampfdruck",
-        "Pré Alerte Humidex": "Humidex Pre-Alert",
+        "Préalerte Humidex": "Humidex Pre-Alert",
         "Rapport de mélange": "Mischungsverhältnis",
         "Température": "Temperatur",
         "Température ressentie": "Gefühlte Temperatur",
@@ -161,7 +159,6 @@
         "Commande information liée": "Verknüpfter Infobefehl",
         "Commande introuvable": "Befehl nicht gefunden",
         "Configuration avancée": "Erweiterte Konfiguration",
-        "Etes-vous sûr de vouloir récréer toutes les commandes ? Cela va supprimer les commandes existantes": "Sind Sie sicher, dass Sie alle Befehle rekreieren möchten? Dies wird die vorhandenen Befehle löschen",
         "Historique de la commande activé": "Befehlsverlauf aktiviert",
         "Historique de la commande non activé : nécessaire au calcul de la tendance": "Befehlsverlauf nicht aktiviert: für die Berechnung der Tendenz erforderlich",
         "Historiser": "Chronik",
@@ -177,7 +174,8 @@
         "Supprimer la commande": "Befehl löschen",
         "Tester": "Prüfung",
         "Unité": "Unit",
-        "Valider": "Bestätigen"
+        "Valider": "Bestätigen",
+        "Êtes-vous sûr de vouloir recréer toutes les commandes ? Cela va supprimer les commandes existantes": "Sind Sie sicher, dass Sie alle Befehle rekreieren möchten? Dies wird die vorhandenen Befehle löschen"
     },
     "plugins\/rosee\/desktop\/php\/rosee.php": {
         "(%) Humidité Relative": "(%) Relative Luftfeuchtigkeit",
@@ -185,7 +183,7 @@
         "(km\/h) Vitesse du vent": "(km\/h) Windgeschwindigkeit",
         "(°) Direction d'où vient le vent (0 à 360° ou N, NE, E...). Facultatif : sert uniquement au widget (boussole), pas aux calculs.": "(°) Richtung, aus der der Wind kommt (0 bis 360° oder N, NO, O...). Optional: wird nur vom Widget (Kompass) verwendet, nicht für die Berechnungen.",
         "(°C) Seuil de déclenchement de l'alerte inconfort de l'indice de température, 40°C par défaut (seuil de danger)": "(°C) Schwelle für die Auslösung der Unbehaglichkeitswarnung des Temperaturindexes, standardmäßig 40°C (Gefahrenschwelle)",
-        "(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°) A ajuster en fonction des observations locales.": "(°C) Auslöseschwelle für die Tauwarnung, standardmäßig 2°C (T°-Tr°-Taupunktunterdruck) Wird entsprechend den örtlichen Beobachtungen angepasst.",
+        "(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°). À ajuster en fonction des observations locales.": "(°C) Auslöseschwelle für die Tauwarnung, standardmäßig 2°C (T°-Tr°-Taupunktunterdruck) Wird entsprechend den örtlichen Beobachtungen angepasst.",
         "(°C) Seuil de déclenchement de la préalerte inconfort de l'indice de température, 30°C par défaut": "(°C) Auslöseschwelle für die Vorwarnung \"Unbehagen\" des Temperaturindex, Standardwert 30 °C",
         "(°C) Température": "(°C) Temperatur",
         "30": "30",
@@ -265,6 +263,8 @@
         "Correction de l\\'Arrondi (Nombre de décimale) pour": "Korrektur der Rundung (Anzahl der Dezimalstellen) für",
         "Correction de la formule de calcul": "Korrektur der Berechnungsformel",
         "Mise en place des nouveautés": "Einführung von Neuerungen",
+        "Nom de commande corrigé": "Befehlsname korrigiert",
+        "Nom de commande non corrigé": "Befehlsname nicht korrigiert",
         "Par la formule": "Durch die Formel",
         "Par la valeur": "Durch den Wert",
         "Recopie des mesures": "Kopie der Messwerte",

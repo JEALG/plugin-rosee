@@ -118,6 +118,7 @@ function rosee_update()
     // Sauvegarde complète (postSave) : nouvelles commandes créées puis valeurs mises à jour pour les équipements actifs
     // Erreur d'un équipement (configuration incomplète) déjà ajoutée au log par le plugin : la mise à jour continue avec les suivants
     rosee_removeConstantCalcul();
+    rosee_fixCmdNames();
     foreach (eqLogic::byType('rosee') as $eq) {
         try {
             $eq->save();
@@ -208,6 +209,30 @@ function rosee_removeConstantCalcul()
                 $cmd->setConfiguration('calculValueOffset', '');
                 $cmd->save(true);
                 log::add('rosee', 'debug', '│ ───▶︎ ' . $eqLogic->getHumanName() . ' : ' . $cmd->getName() . ' : ' . __('formule de calcul incorrecte supprimée', __FILE__) . ' (' . $calcul . ')');
+            }
+        }
+    }
+}
+
+// Noms de commandes corrigés (fautes d'orthographe) : la commande garde son id, ses scénarios et son historique
+// Commande renommée seulement si elle porte encore l'ancien nom : un nom choisi par l'utilisateur est conservé
+function rosee_fixCmdNames()
+{
+    $names = array(
+        'Pré Alerte Humidex' => 'Préalerte Humidex',
+    );
+    foreach (eqLogic::byType('rosee') as $eqLogic) {
+        foreach ($eqLogic->getCmd() as $cmd) {
+            if (!isset($names[$cmd->getName()])) continue;
+            $old = $cmd->getName();
+            $new = $names[$old];
+            if (is_object(cmd::byEqLogicIdCmdName($eqLogic->getId(), $new))) continue;
+            try {
+                $cmd->setName($new);
+                $cmd->save(true);
+                log::add('rosee', 'debug', '│ ───▶︎ ' . $eqLogic->getHumanName() . ' : ' . __('Nom de commande corrigé', __FILE__) . ' : ' . $old . ' ───▶︎ ' . $new);
+            } catch (Exception $e) {
+                log::add('rosee', 'debug', '│ ───▶︎ ' . $eqLogic->getHumanName() . ' : ' . __('Nom de commande non corrigé', __FILE__) . ' : ' . $old . ' (' . $e->getMessage() . ')');
             }
         }
     }

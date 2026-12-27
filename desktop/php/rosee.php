@@ -302,7 +302,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                             </div>
                             <div id="DPR" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Seuil de l'Alerte Rosée}}
-                                    <sup><i class="fas fa-question-circle" title="{{(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°) A ajuster en fonction des observations locales.}}"></i></sup>
+                                    <sup><i class="fas fa-question-circle" title="{{(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°). À ajuster en fonction des observations locales.}}"></i></sup>
                                 </label>
                                 <div class="col-md-2">
                                     <input type="number" step="0.1" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="DPR" placeholder="2">

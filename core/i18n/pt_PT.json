@@ -1,11 +1,9 @@
 {
     "plugins\/rosee\/core\/ajax\/rosee.ajax.php": {
-        "401 - {{Accès non autorisé}}": "401 - {{Acesso não autorizado}}",
-        "Accès non autorisé": "Acesso não autorizado",
-        "Aucune méthode correspondante à": "Nenhum método correspondente a",
-        "Plugin inconnu vérifier l\\'id": "Verificação de plugin desconhecido l\\'id",
-        "Rosée eqLogic non trouvé : ": "Rosée eqLogic não encontrado :",
-        "{{Aucune méthode correspondante à}} : ": "{{Nenhum método correspondente a}} :"
+        "401 - Accès non autorisé": "401 - Acesso não autorizado",
+        "Aucune méthode correspondante à : ": "Nenhum método correspondente a : ",
+        "Plugin inconnu, vérifier l\\'ID": "Verificação de plugin desconhecido l\\'id",
+        "Rosée eqLogic non trouvé : ": "Rosée eqLogic não encontrado :"
     },
     "plugins\/rosee\/core\/class\/rosee.class.php": {
         "Alerte en cours": "Alerta em curso",
@@ -35,7 +33,6 @@
         "Détails des équipements": "Detalhes dos equipamentos",
         "En baisse": "Em descida",
         "En hausse": "Em subida",
-        "Etat alerte rosée": "Estado de alerta de orvalho",
         "Faible risque de gelures": "Baixo risco de queimaduras pelo frio",
         "Faible risque de gelures et d’hypothermie": "Baixo risco de queimaduras pelo frio e hipotermia",
         "Fichier de description des commandes illisible": "Ficheiro de descrição dos comandos ilegível",
@@ -70,7 +67,7 @@
         "Offset Température": "Desvio de temperatura",
         "Ordre": "Ordem",
         "Oui": "Sim",
-        "Pas d\\'action pour la commande execute": "Nenhuma ação para executar o comando",
+        "Pas d\\'action pour la commande exécutée": "Nenhuma ação para executar o comando",
         "Pas d\\'alerte": "Sem alerta",
         "Pas de risque de gelures ni d’hypothermie (pour une exposition normale)": "Sem risco de queimaduras pelo frio ou hipotermia (para uma exposição normal)",
         "Point de Givrage": "Ponto de Gelo",
@@ -92,7 +89,7 @@
         "Sensation d\\'inconfort assez grande. Prudence. Ralentir certaines activités en plein air.": "Nível de desconforto bastante elevado. Ter cuidado. Abrandar algumas actividades ao ar livre.",
         "Sensation d\\'inconfort généralisée. Danger. Éviter les efforts.": "Sensação geral de desconforto. Perigo. Evitar o esforço.",
         "Sensation d\\'inconfort plus ou moins grande": "Vários graus de desconforto",
-        "Sensation de bien être": "Uma sensação de bem-estar",
+        "Sensation de bien-être": "Uma sensação de bem-estar",
         "Sensation de frais ou de froid": "Sensação de frio ou frescura",
         "Seuil Alerte Haute": "Limiar de alerta elevado",
         "Seuil Alerte Haute Humidex": "Limiar de alerta elevado do Humidex",
@@ -116,7 +113,7 @@
         "Type de générique": "Tipo de créditos",
         "Variable": "Variável",
         "Vitesse du Vent": "Velocidade do vento",
-        "Volume specifique [variable : v]": "Volume específico [variável : v]",
+        "Volume spécifique [variable : v]": "Volume específico [variável : v]",
         "Vérifier l\\'équipement source": "Verificar o equipamento de origem",
         "doit être activé": "deve ser ativado",
         "doit être un nombre": "deve ser um número",
@@ -129,7 +126,8 @@
         "nulle, calcul avec": "nula, cálculo com",
         "pour l\\'équipement": "para equipamentos",
         "trop faible pour le calcul": "demasiado baixa para o cálculo",
-        "valeur par défaut": "valor predefinido"
+        "valeur par défaut": "valor predefinido",
+        "État alerte rosée": "Estado de alerta de orvalho"
     },
     "plugins\/rosee\/core\/config\/json\/cmd\/rosee.json": {
         "Alerte Humidex": "Alerta Humidex",
@@ -144,7 +142,7 @@
         "Point de Rosée": "Ponto de orvalho",
         "Pression Atmosphérique": "Pressão atmosférica",
         "Pression de vapeur réelle": "Pressão de vapor real",
-        "Pré Alerte Humidex": "Pré-alerta Humidex",
+        "Préalerte Humidex": "Pré-alerta Humidex",
         "Rapport de mélange": "Rácio de mistura",
         "Température": "Temperatura",
         "Température ressentie": "Temperatura",
@@ -161,7 +159,6 @@
         "Commande information liée": "Comando de informação ligado",
         "Commande introuvable": "Comando não encontrado",
         "Configuration avancée": "Configuração avançada",
-        "Etes-vous sûr de vouloir récréer toutes les commandes ? Cela va supprimer les commandes existantes": "Tem a certeza de que pretende recriar todos os comandos? Isto irá eliminar os comandos existentes",
         "Historique de la commande activé": "Histórico do comando ativado",
         "Historique de la commande non activé : nécessaire au calcul de la tendance": "Histórico do comando não ativado: necessário para o cálculo da tendência",
         "Historiser": "Histórico",
@@ -177,7 +174,8 @@
         "Supprimer la commande": "Apagar comando",
         "Tester": "Testar",
         "Unité": "Unidade",
-        "Valider": "Validar"
+        "Valider": "Validar",
+        "Êtes-vous sûr de vouloir recréer toutes les commandes ? Cela va supprimer les commandes existantes": "Tem a certeza de que pretende recriar todos os comandos? Isto irá eliminar os comandos existentes"
     },
     "plugins\/rosee\/desktop\/php\/rosee.php": {
         "(%) Humidité Relative": "(%) Humidade relativa",
@@ -185,7 +183,7 @@
         "(km\/h) Vitesse du vent": "(km\/h) Velocidade do vento",
         "(°) Direction d'où vient le vent (0 à 360° ou N, NE, E...). Facultatif : sert uniquement au widget (boussole), pas aux calculs.": "(°) Direção de onde vem o vento (0 a 360° ou N, NE, E...). Opcional: usado apenas pelo widget (bússola), não nos cálculos.",
         "(°C) Seuil de déclenchement de l'alerte inconfort de l'indice de température, 40°C par défaut (seuil de danger)": "(°C) Limiar de alerta de desconforto do índice de temperatura, predefinição 40°C (limiar de perigo)",
-        "(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°) A ajuster en fonction des observations locales.": "(°C) Limiar de ativação do alerta de orvalho, 2°C por defeito (depressão do ponto de orvalho T°-Tr°) A ajustar de acordo com as observações locais.",
+        "(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°). À ajuster en fonction des observations locales.": "(°C) Limiar de ativação do alerta de orvalho, 2°C por defeito (depressão do ponto de orvalho T°-Tr°) A ajustar de acordo com as observações locais.",
         "(°C) Seuil de déclenchement de la préalerte inconfort de l'indice de température, 30°C par défaut": "(°C) Limite de ativação do pré-alerta de desconforto do índice de temperatura, 30 °C por padrão",
         "(°C) Température": "(°C) Temperatura",
         "30": "30",
@@ -265,6 +263,8 @@
         "Correction de l\\'Arrondi (Nombre de décimale) pour": "Correção do arredondamento (número de casas decimais) para",
         "Correction de la formule de calcul": "Correção da fórmula de cálculo",
         "Mise en place des nouveautés": "Implementação das novidades",
+        "Nom de commande corrigé": "Nome do comando corrigido",
+        "Nom de commande non corrigé": "Nome do comando não corrigido",
         "Par la formule": "Com a fórmula",
         "Par la valeur": "Por valor",
         "Recopie des mesures": "Cópia das medidas",

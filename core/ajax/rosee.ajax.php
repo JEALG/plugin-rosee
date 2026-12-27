@@ -21,7 +21,7 @@ try {
     include_file('core', 'authentification', 'php');
 
     if (!isConnect('admin')) {
-        throw new Exception(__('401 - {{Accès non autorisé}}', __FILE__));
+        throw new Exception(__('401 - Accès non autorisé', __FILE__));
     }
 
     ajax::init();
@@ -29,7 +29,7 @@ try {
     if (init('action') == 'getRosee') {
         $rosee = rosee::byId(init('id'));
         if (!is_object($rosee)) {
-            throw new Exception(__('Plugin inconnu vérifier l\'id', __FILE__));
+            throw new Exception(__('Plugin inconnu, vérifier l\'ID', __FILE__));
         }
         $return = utils::o2a($rosee);
         $return['cmd'] = array();
@@ -68,7 +68,7 @@ try {
         ajax::success();
     }
 
-    throw new Exception(__('{{Aucune méthode correspondante à}} : ', __FILE__) . init('action'));
+    throw new Exception(__('Aucune méthode correspondante à : ', __FILE__) . init('action'));
     /*     * *********Catch exeption*************** */
 } catch (Throwable $e) {
     ajax::error(displayException($e), $e->getCode());
