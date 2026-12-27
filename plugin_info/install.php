@@ -117,6 +117,7 @@ function rosee_update()
     log::add('rosee', 'debug', '│ :fg-warning:' . (__('Étape', __FILE__)) . ' 2/2 :/fg:───▶︎ ' . (__('Sauvegarde des équipements', __FILE__)));
     // Sauvegarde complète (postSave) : nouvelles commandes créées puis valeurs mises à jour pour les équipements actifs
     // Erreur d'un équipement (configuration incomplète) déjà ajoutée au log par le plugin : la mise à jour continue avec les suivants
+    rosee_removeConstantCalcul();
     foreach (eqLogic::byType('rosee') as $eq) {
         try {
             $eq->save();
@@ -194,4 +195,20 @@ function rosee_remove()
     config::remove('api', $pluginId);
     config::remove("api::{$pluginId}::mode");
     config::remove("api::{$pluginId}::restricted");
+}
+
+// Correction du 27/12/2026 : formule de calcul réduite à un nombre (ex. "360", reste d'anciennes versions de la création des commandes) : la commande valait toujours ce nombre ; formule supprimée
+// Seul un nombre seul est supprimé : une formule de l'utilisateur (avec #value#, une autre commande ou une fonction) est conservée
+function rosee_removeConstantCalcul()
+{
+    foreach (eqLogic::byType('rosee') as $eqLogic) {
+        foreach ($eqLogic->getCmd('info') as $cmd) {
+            $calcul = trim((string) $cmd->getConfiguration('calculValueOffset', ''));
+            if ($calcul !== '' && is_numeric($calcul)) {
+                $cmd->setConfiguration('calculValueOffset', '');
+                $cmd->save(true);
+                log::add('rosee', 'debug', '│ ───▶︎ ' . $eqLogic->getHumanName() . ' : ' . $cmd->getName() . ' : ' . __('formule de calcul incorrecte supprimée', __FILE__) . ' (' . $calcul . ')');
+            }
+        }
+    }
 }

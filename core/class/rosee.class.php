@@ -332,6 +332,15 @@ class rosee extends eqLogic
                 if (is_object($dirCmd)) {
                     $measure['dir'] = $ref($dirCmd);
                     $measure['dirLabel'] = $labels['wind_dir'];
+                    // Direction du plugin Metar : vent de direction variable (VRB) sans direction, la commande vaut 0 ; vent variable et plage lus pour afficher "Variable"
+                    if ($dirCmd->getEqType_name() == 'Metar_infos') {
+                        foreach (array('vent_variable' => 'dirVrb', 'vent_variable_min' => 'dirVrbMin', 'vent_variable_max' => 'dirVrbMax') as $logicalId => $refKey) {
+                            $vrbCmd = cmd::byEqLogicIdAndLogicalId($dirCmd->getEqLogic_id(), $logicalId);
+                            if (is_object($vrbCmd)) {
+                                $measure[$refKey] = $ref($vrbCmd);
+                            }
+                        }
+                    }
                 }
                 $measures[] = $measure;
             } elseif ($key == 'pression' && $calcul != 'tendance') {
@@ -421,7 +430,8 @@ class rosee extends eqLogic
                 'trendUp' => __('En hausse', __FILE__),
                 'trendDown' => __('En baisse', __FILE__),
                 'trendStable' => __('Stable', __FILE__),
-                'dirs' => __('N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO', __FILE__)
+                'dirs' => __('N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO', __FILE__),
+                'variable' => __('Variable', __FILE__)
             )
         );
     }
@@ -614,7 +624,27 @@ class rosee extends eqLogic
             throw new Exception(__('La valeur :', __FILE__) . ' ' . $_label . ' (' . $_cmd->getName() . ') ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('doit être un nombre', __FILE__) . ' : ' . $value);
         }
         self::logLine($_label . ' (' . $_cmd->getName() . ') : ' . $value . ' ' . ($_unit !== '' ? $_unit : $_cmd->getUnite()));
+        $this->checkSourceDate($_key, $_label, $_cmd);
         return (float) $value;
+    }
+
+    // Valeur de la commande source non mise à jour depuis plus de 24 h : avertissement dans le log et message à l'utilisateur
+    // (centre de messages, un seul message par équipement et par champ), message retiré dès que la valeur est de nouveau à jour
+    private function checkSourceDate($_key, $_label, $_cmd)
+    {
+        $date = (string) $_cmd->getCollectDate();
+        if ($date == '') {
+            $date = (string) $_cmd->getValueDate();
+        }
+        $time = strtotime($date);
+        $messageId = 'oldValue' . $this->getId() . $_key;
+        if ($time !== false && (time() - $time) > 86400) {
+            $message = __('La valeur :', __FILE__) . ' ' . $_label . ' (' . $_cmd->getHumanName() . ') ' . __('n\'a pas été mise à jour depuis plus de 24 h', __FILE__) . ' (' . $date . '). ' . __('Vérifier l\'équipement source', __FILE__);
+            self::logLine(':fg-warning:' . $message . ':/fg:');
+            message::add(__CLASS__, $this->getName() . ' : ' . $message, '', $messageId);
+        } elseif (count(message::byPluginLogicalId(__CLASS__, $messageId)) > 0) {
+            message::removeByPluginLogicalId(__CLASS__, $messageId);
+        }
     }
 
     // Valeur numérique du réglage $_key (seuil, offset), $_default si le réglage est vide ou n'est pas un nombre

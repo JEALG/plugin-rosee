@@ -124,12 +124,24 @@
 				var needle = add(svg, 'g', {'class': 'mtw-compass-needle'});
 				add(needle, 'path', {d: 'M20 13 L26 32 L20 28 L14 32 Z'});
 				historyLink(svg, item.dir);
+				// Vent de direction variable sans plage (VRB, plugin Metar) : pas de direction (la commande vaut 0)
+				var vrb = function() {
+					if (!item.dirVrb || get(item.dirVrb) !== '1') return false;
+					var from = parseFloat(get(item.dirVrbMin)), to = parseFloat(get(item.dirVrbMax));
+					return !(from > 0 || to > 0);
+				};
 				var paint = function() {
 					var raw = get(item.dir);
-					var deg = degrees(raw);
+					var deg = vrb() ? null : degrees(raw);
 					needle.style.display = (deg === null) ? 'none' : '';
 					dirText.textContent = '';
-					if (deg === null) return;
+					if (deg === null) {
+						if (vrb()) {
+							dirText.textContent = T.variable || 'Variable';
+							dirText.title = (item.dirLabel ? item.dirLabel + ' : ' : '') + dirText.textContent;
+						}
+						return;
+					}
 					needle.setAttribute('transform', 'rotate(' + ((deg + 180) % 360) + ' 20 25)');
 					var name = DIRS[Math.round(deg / 22.5) % 16] || '';
 					var label = (item.dirLabel ? item.dirLabel + ' : ' : '') + name + ' (' + Math.round(deg) + '°)';
@@ -140,6 +152,9 @@
 				};
 				paint();
 				watch(item.dir, paint);
+				watch(item.dirVrb, paint);
+				watch(item.dirVrbMin, paint);
+				watch(item.dirVrbMax, paint);
 				box.appendChild(svg);
 				box.appendChild(dirText);
 				return box;

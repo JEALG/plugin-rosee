@@ -93,8 +93,72 @@ function roseeShowValues() {
 // Saisie à la main d'une commande dans un champ
 $('#div_pageContainer').off('change', '.eqLogicAttr[data-l1key=configuration][data-l2key=temperature], .eqLogicAttr[data-l1key=configuration][data-l2key=humidite], .eqLogicAttr[data-l1key=configuration][data-l2key=pression], .eqLogicAttr[data-l1key=configuration][data-l2key=wind], .eqLogicAttr[data-l1key=configuration][data-l2key=wind_dir]').on('change', '.eqLogicAttr[data-l1key=configuration][data-l2key=temperature], .eqLogicAttr[data-l1key=configuration][data-l2key=humidite], .eqLogicAttr[data-l1key=configuration][data-l2key=pression], .eqLogicAttr[data-l1key=configuration][data-l2key=wind], .eqLogicAttr[data-l1key=configuration][data-l2key=wind_dir]', roseeShowValues);
 
+// Récupérer les infos météo : une liste de sources par mesure affichée (champ et bloc parent visibles, selon le type de calcul), avec l'équipement choisi (ou la première sonde Netatmo) présélectionné
+$('#div_pageContainer').off('change', '.meteoSourceSelect').on('change', '.meteoSourceSelect', function () {
+	var div = $('.meteoSondes').empty().hide();
+	var eq = $(this).val();
+	if (!eq) return;
+	var sondes = JSON.parse(div.attr('data-sondes') || '{}');
+	var rows = [];
+	var widgetRows = [];
+	Object.keys(sondes).forEach(function (key) {
+		var input = $('.eqLogicAttr[data-l1key=configuration][data-l2key=' + key + ']');
+		if (input.length == 0 || input.parentsUntil('fieldset').filter(function () { return $(this).css('display') == 'none'; }).length > 0) return;
+		// Libellé du champ de la configuration (sans l'icône d'aide)
+		var label = input.closest('.form-group').find('.control-label').first().clone().children().remove().end().text().trim();
+		var select = $('<select class="form-control meteoSonde">').attr('data-key', key);
+		select.append($('<option value="">').text('{{Ne pas remplir}}'));
+		var groups = {};
+		var selected = false;
+		sondes[key].forEach(function (sonde) {
+			if (!groups[sonde.group]) {
+				groups[sonde.group] = $('<optgroup>').attr('label', sonde.group);
+				select.append(groups[sonde.group]);
+			}
+			var option = $('<option>').val(sonde.cmd).text(sonde.name);
+			if (!selected && sonde.eq == eq) {
+				option.prop('selected', true);
+				selected = true;
+			}
+			groups[sonde.group].append(option);
+		});
+		var row = $('<div class="form-group">').append($('<label class="col-sm-4 control-label">').text(label)).append($('<div class="col-sm-7">').append(select));
+		// Champs de la rubrique "Paramètres supplémentaires pour le widget" : affichés à part, après les champs des calculs
+		(input.closest('.widgetParams').length > 0 ? widgetRows : rows).push(row);
+	});
+	div.append(rows);
+	if (widgetRows.length > 0) {
+		div.append($('<div class="form-group">').append($('<div class="col-sm-offset-4 col-sm-7">').css({'border-top': '1px solid rgba(128,128,128,0.4)', 'padding-top': '8px'}).html('<i class="fas fa-desktop"></i> {{Paramètres supplémentaires pour le widget}}')));
+		div.append(widgetRows);
+	}
+	div.append($('<div class="form-group">').append($('<div class="col-sm-offset-4 col-sm-7">').append('<a class="btn btn-success bt_meteoSourceFill" title="{{Remplir les champs avec les sources choisies}}"><i class="fas fa-check"></i> {{Valider}}</a>')));
+	div.show();
+});
+
+// Récupérer les infos météo : remplit les champs avec les sources choisies pour chaque mesure
+$('#div_pageContainer').off('click', '.bt_meteoSourceFill').on('click', '.bt_meteoSourceFill', function () {
+	var option = $('.meteoSourceSelect option:selected');
+	if (option.val() == '' || option.val() == undefined) {
+		jeedomUtils.showAlert({message: '{{Choisir un équipement}}', level: 'warning'});
+		return;
+	}
+	var count = 0;
+	$('.meteoSonde').each(function () {
+		if ($(this).val() == '') return;
+		$('.eqLogicAttr[data-l1key=configuration][data-l2key=' + $(this).attr('data-key') + ']').value($(this).val());
+		count++;
+	});
+	roseeShowValues();
+	var message = '{{Champs remplis}} : ' + count;
+	if (option.attr('data-skip')) {
+		message += '. {{La pression de cet équipement est en Pa : non reprise, choisir une commande en hPa}}';
+	}
+	jeedomUtils.showAlert({message: message, level: option.attr('data-skip') ? 'warning' : 'success'});
+});
+
 // Chargement de l'équipement (appelé par le core une fois les champs remplis)
 function printEqLogic(_eqLogic) {
+	$('.meteoSourceSelect').val('').trigger('change');
 	roseeShowValues();
 }
 
@@ -186,6 +250,8 @@ $('#type_calcul').change(function () {
 			$('#pressure').show();
 			break;
 	}
+	// Récupérer les infos météo : liste des mesures mise à jour selon les champs affichés
+	$('.meteoSourceSelect').trigger('change');
 });
 
 /*
