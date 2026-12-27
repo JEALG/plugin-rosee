@@ -223,7 +223,8 @@
 			}
 			hero.appendChild(art);
 			var main = el('div', 'mtw-main');
-			main.appendChild(el('div', 'mtw-type', H.label || ''));
+			// Titre du type de calcul, sauf s'il répète le nom d'une valeur principale (ex. Température ressentie)
+			if (!(H.mains || []).some(function(item) { return (H.mains.length > 1) && item.label === H.label; })) main.appendChild(el('div', 'mtw-type', H.label || ''));
 			// Valeurs principales : une grande valeur, ou plusieurs côte à côte avec leur nom (température ressentie et humidex)
 			var mains = H.mains || [];
 			if (mains.length) {

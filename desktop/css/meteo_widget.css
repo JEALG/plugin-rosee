@@ -9,7 +9,7 @@
 
 /* ---------- Structure ---------- */
 .mtw-widget { min-width: 230px; }
-.mtw-widget .mtw-body { padding: 6px 10px 10px; display: flex; flex-direction: column; gap: 10px; container-type: inline-size; } /* tailles en cqw : suivent la largeur de la tuile */
+.mtw-widget .mtw-body { padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 8px; container-type: inline-size; } /* tailles en cqw : suivent la largeur de la tuile */
 /* Taille du texte selon la largeur de la tuile : --mtw-u = 1 px pour un contenu de 340 px (texte de base de 10 à 16 px) ; tailles du widget en calc(N * --mtw-u) */
 .mtw-widget .mtw-body { --mtw-u: calc(clamp(10px, 3.5cqw, 16px) / 12); }
 .mtw-widget .mtw-body > * { font-size: calc(12 * var(--mtw-u)); }
@@ -42,9 +42,12 @@
 .mtw-widget .mtw-scale-cursor { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%);
     border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transition: left .4s; }
 /* Mesures : blocs côte à côte (icône colorée, valeur en grand, nom) ; couleur de l'icône selon la mesure */
-.mtw-widget .mtw-measures { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; }
-.mtw-widget .mtw-chip { display: flex; flex-direction: column; align-items: center; min-width: 64px; }
-.mtw-widget .mtw-chip > i { font-size: calc(20 * var(--mtw-u)); margin-bottom: 2px; }
+.mtw-widget .mtw-measures { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+/* Mesure : icône à gauche, valeur et nom l'un sous l'autre à droite (moins haut qu'en colonne) */
+.mtw-widget .mtw-chip { display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: center; justify-items: start; text-align: left; }
+.mtw-widget .mtw-chip > :first-child { grid-row: 1 / span 2; justify-self: center; }
+.mtw-widget .mtw-chip > :nth-child(n+2) { grid-column: 2; }
+.mtw-widget .mtw-chip > i { font-size: calc(22 * var(--mtw-u)); }
 .mtw-widget .mtw-chip-value { font-size: calc(18 * var(--mtw-u)); line-height: 1.2; white-space: nowrap; }
 .mtw-widget .mtw-chip-label { font-size: calc(10 * var(--mtw-u)); opacity: .6; max-width: calc(90 * var(--mtw-u)); overflow-wrap: anywhere; }
 .mtw-widget .mtw-chip > .fa-thermometer-half { color: rgb(240, 140, 50); }
@@ -52,7 +55,7 @@
 .mtw-widget .mtw-chip > .fa-tachometer-alt { color: rgb(130, 90, 210); }
 .mtw-widget .mtw-chip > .fa-wind { color: rgb(40, 170, 160); }
 /* Boussole de la direction du vent (à la place de l'icône du vent) */
-.mtw-widget .mtw-dirbox { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
+.mtw-widget .mtw-dirbox { display: flex; align-items: center; gap: 5px; }
 .mtw-widget .mtw-compass { width: 32px; height: 34px; overflow: visible; }
 .mtw-widget .mtw-dirtext { font-size: calc(15 * var(--mtw-u)); font-weight: bold; color: rgb(40, 170, 160); white-space: nowrap; }
 .mtw-widget .mtw-compass-ring { fill: rgba(40, 170, 160, .12); stroke: rgb(40, 170, 160); stroke-width: 2; }
@@ -126,7 +129,6 @@
     .mtw-widget .mtw-bigs { gap: 10px; }
     .mtw-widget .mtw-biglabel { font-size: calc(10 * var(--mtw-u)); }
     .mtw-widget .mtw-measures { gap: 6px 10px; }
-    .mtw-widget .mtw-chip { min-width: 54px; }
 }
 /* Tuile très étroite : image au-dessus des valeurs */
 @container (max-width: 280px) {
