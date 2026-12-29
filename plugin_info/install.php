@@ -37,11 +37,8 @@ function rosee_install()
 
 function rosee_update()
 {
-    // Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé existante
-    $pluginId = basename(realpath(__DIR__ . '/..'));
-    config::remove('api', $pluginId);
-    config::remove("api::{$pluginId}::mode");
-    config::remove("api::{$pluginId}::restricted");
+    // Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé héritée
+    rosee_removeApiKey();
 
     $cron = cron::byClassAndFunction('rosee', 'pull');
     if (is_object($cron)) {
@@ -118,6 +115,9 @@ function rosee_update()
         } catch (Throwable $e) {
         }
     }
+
+    // Sécurité : si une clé API subsiste malgré la purge, la désactiver et la restreindre
+    rosee_disableApiKey();
 }
 
 // Nom préfixé par l'id du plugin : pas de conflit avec la même fonction d'un autre plugin chargée dans le même processus PHP
@@ -185,10 +185,7 @@ function rosee_remove()
         $cron->remove();
     }
     // Suppression Clef API
-    $pluginId = basename(realpath(__DIR__ . '/..'));
-    config::remove('api', $pluginId);
-    config::remove("api::{$pluginId}::mode");
-    config::remove("api::{$pluginId}::restricted");
+    rosee_removeApiKey();
 }
 
 // Correction du 27/12/2026 : formule de calcul réduite à un nombre (ex. "360", reste d'anciennes versions de la création des commandes) : la commande valait toujours ce nombre ; formule supprimée
@@ -228,5 +225,24 @@ function rosee_fixCmdNames()
                 log::add('rosee', 'debug', '│ ───▶︎ ' . $eqLogic->getHumanName() . ' : ' . __('Nom de commande non corrigé', __FILE__) . ' : ' . $old . ' (' . $e->getMessage() . ')');
             }
         }
+    }
+}
+
+// Purge d'une éventuelle clé API héritée (aucune API plugin exposée) : appelée au début de update et dans remove
+function rosee_removeApiKey()
+{
+    $pluginId = basename(realpath(__DIR__ . '/..'));
+    config::remove('api', $pluginId);
+    config::remove("api::{$pluginId}::mode");
+    config::remove("api::{$pluginId}::restricted");
+}
+
+// Sécurité : si une clé API subsiste malgré la purge, la désactiver et la restreindre
+function rosee_disableApiKey()
+{
+    $pluginId = basename(realpath(__DIR__ . '/..'));
+    if (config::byKey('api', $pluginId) !== '') {
+        config::save("api::{$pluginId}::mode", 'disable');
+        config::save("api::{$pluginId}::restricted", 1);
     }
 }

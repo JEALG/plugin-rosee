@@ -94,29 +94,6 @@
 			var dark = function() {
 				return /dark/i.test(document.body.getAttribute('data-theme') || '');
 			};
-			// Statistiques (option du core) : min | moyenne | max sur la période de calcul, tendance
-			var statsNode = function(item) {
-				if (!item.stats) return null;
-				var node = el('span', 'mtw-stats', item.stats.min + ' | ' + item.stats.avg + ' | ' + item.stats.max);
-				node.title = T.stats.replace('%s', item.stats.hours);
-				return node;
-			};
-			// Tendance (commande historisée) : petite icône après la valeur, sens au survol
-			var trendNode = function(item) {
-				if (!item.trend) return null;
-				var node = el('i', item.trend.icon + ' mtw-trendicon' + (item.trend.up ? ' mtw-up' : (item.trend.down ? ' mtw-down' : '')));
-				node.title = item.trend.up ? T.trendUp : (item.trend.down ? T.trendDown : T.trendStable);
-				return node;
-			};
-			// Valeur et sa tendance dans un même bloc
-			var withTrend = function(node, item) {
-				var trend = trendNode(item);
-				if (!trend) return node;
-				var box = el('span', 'mtw-valtrend');
-				box.appendChild(node);
-				box.appendChild(trend);
-				return box;
-			};
 			// Direction du vent : degrés (0 à 360) ou point cardinal (texte traduit ou anglais) en degrés
 			var DIRS = String(T.dirs || '').split(',');
 			var DIRS_EN = 'N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSW,SW,WSW,W,WNW,NW,NNW'.split(',');
@@ -258,10 +235,8 @@
 					var big = el('div', 'mtw-big');
 					big.title = item.label;
 					live(big, item);
-					block.appendChild(withTrend(big, item));
+					block.appendChild(big);
 					if (mains.length > 1) block.appendChild(el('div', 'mtw-biglabel', item.label));
-					var stats = statsNode(item);
-					if (stats) block.appendChild(stats);
 					bigs.appendChild(block);
 				});
 				main.appendChild(bigs);
@@ -315,7 +290,7 @@
 					}
 					var value = el('span', 'mtw-chip-value');
 					live(value, item);
-					chip.appendChild(withTrend(value, item));
+					chip.appendChild(value);
 					chip.appendChild(el('span', 'mtw-chip-label', item.label));
 					line.appendChild(chip);
 				});
@@ -350,7 +325,7 @@
 				});
 				body.appendChild(cards);
 			}
-			// Autres résultats : tuiles (icône, valeur, libellé, statistiques)
+			// Autres résultats : tuiles (icône, valeur, libellé)
 			if ((d.tiles || []).length) {
 				var grid = el('div', 'mtw-tiles');
 				d.tiles.forEach(function(item) {
@@ -358,10 +333,8 @@
 					if (item.icon) tile.appendChild(el('i', item.icon));
 					var value = el('div', 'mtw-tile-value');
 					live(value, item);
-					tile.appendChild(withTrend(value, item));
+					tile.appendChild(value);
 					tile.appendChild(el('div', 'mtw-tile-label', item.label));
-					var stats = statsNode(item);
-					if (stats) tile.appendChild(stats);
 					grid.appendChild(tile);
 				});
 				body.appendChild(grid);

@@ -215,11 +215,6 @@ class rosee extends eqLogic
     }
 
     /*     * *********************Methode d'instance (fonctions identiques dans les plugins rosee, baro et temperature)************************* */
-    public function refresh()
-    {
-        $this->getInformations();
-    }
-
     public function preInsert() {}
 
     public function postInsert() {}
@@ -301,9 +296,9 @@ class rosee extends eqLogic
             }
             return $ref;
         };
-        // Ligne : libellé, icône, valeur (binaire : Oui / Non ; numérique : arrondi de l'historique, 2 décimales par défaut), statistiques
-        $item = function ($_cmd, $_label, $_icon) use ($ref, $_version) {
-            $item = array('label' => $_label, 'icon' => $_icon, 'ref' => $ref($_cmd), 'unit' => $_cmd->getUnite(), 'stats' => self::widgetStats($_cmd, $_version), 'trend' => self::widgetTrend($_cmd));
+        // Ligne : libellé, icône, valeur (binaire : Oui / Non ; numérique : arrondi de l'historique, 2 décimales par défaut)
+        $item = function ($_cmd, $_label, $_icon) use ($ref) {
+            $item = array('label' => $_label, 'icon' => $_icon, 'ref' => $ref($_cmd), 'unit' => $_cmd->getUnite());
             if ($_cmd->getSubType() == 'binary') {
                 $item['binary'] = 1;
             } elseif ($_cmd->getSubType() == 'numeric') {
@@ -424,52 +419,16 @@ class rosee extends eqLogic
             'alerts' => $alerts,
             'tiles' => $tiles,
             'txt' => array(
-                'stats' => __('Minimum | Moyenne | Maximum sur %s h', __FILE__),
                 'yes' => __('Oui', __FILE__),
                 'no' => __('Non', __FILE__),
                 'alertOn' => __('Alerte en cours', __FILE__),
                 'alertOff' => __('Pas d\'alerte', __FILE__),
                 'cold' => __('Froid', __FILE__),
                 'hot' => __('Chaud', __FILE__),
-                'trendUp' => __('En hausse', __FILE__),
-                'trendDown' => __('En baisse', __FILE__),
-                'trendStable' => __('Stable', __FILE__),
                 'dirs' => __('N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO', __FILE__),
                 'variable' => __('Variable', __FILE__)
             )
         );
-    }
-
-    // Statistiques d'une info numérique historisée (min | moyenne | max sur la période de calcul du core, tendance), mêmes conditions que les widgets du core :
-    // option "Afficher statistiques sur les widgets" de Jeedom et case "Afficher les statistiques" de la commande (Dashboard ou Mobile)
-    private static function widgetStats($_cmd, $_version)
-    {
-        if (config::byKey('displayStatsWidget') != 1 || $_cmd->getIsHistorized() != 1 || $_cmd->getSubType() != 'numeric' || $_cmd->getDisplay('showStatsOn' . $_version, 1) != 1) {
-            return null;
-        }
-        $hours = (int) config::byKey('historyCalculPeriod');
-        $statistique = $_cmd->getStatistique(date('Y-m-d H:i:s', strtotime('-' . $hours . ' hour')), date('Y-m-d H:i:s'));
-        // Pas d'historique sur la période : valeur actuelle partout (comme le core)
-        if (empty($statistique['min']) && empty($statistique['avg']) && empty($statistique['max'])) {
-            $statistique = array_fill_keys(array('min', 'avg', 'max'), floatval($_cmd->execCmd()));
-        }
-        return array('min' => round(floatval($statistique['min']), 1), 'avg' => round(floatval($statistique['avg']), 1), 'max' => round(floatval($statistique['max']), 1), 'hours' => $hours);
-    }
-
-    // Tendance d'une info numérique historisée (petite icône après la valeur) : période et seuils de tendance du core, monte, descend ou stable ; null sinon
-    private static function widgetTrend($_cmd)
-    {
-        if ($_cmd->getIsHistorized() != 1 || $_cmd->getSubType() != 'numeric') {
-            return null;
-        }
-        $tendance = $_cmd->getTendance(date('Y-m-d H:i:s', strtotime('-' . (int) config::byKey('historyCalculTendance') . ' hour')), date('Y-m-d H:i:s'));
-        if ($tendance > config::byKey('historyCalculTendanceThresholddMax')) {
-            return array('icon' => 'fas fa-arrow-up', 'up' => 1);
-        }
-        if ($tendance < config::byKey('historyCalculTendanceThresholddMin')) {
-            return array('icon' => 'fas fa-arrow-down', 'down' => 1);
-        }
-        return array('icon' => 'fas fa-minus');
     }
 
     /*  ********************** Création des commandes (fonctions identiques dans les plugins rosee, baro et temperature) *************************** */

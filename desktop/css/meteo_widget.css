@@ -110,14 +110,6 @@
 .mtw-widget .mtw-tile-value { font-size: calc(15 * var(--mtw-u)); font-weight: bold; overflow-wrap: anywhere; }
 .mtw-widget .mtw-tile-label { font-size: calc(11 * var(--mtw-u)); opacity: .7; overflow-wrap: anywhere; }
 
-/* Statistiques (min | moyenne | max) */
-.mtw-widget .mtw-stats { font-size: calc(10 * var(--mtw-u)); opacity: .55; white-space: nowrap; }
-/* Tendance d'une commande historisée : petite icône après la valeur (hausse, baisse, stable) */
-.mtw-widget .mtw-valtrend { display: inline-flex; align-items: center; gap: 4px; }
-.mtw-widget .mtw-trendicon { font-size: calc(10 * var(--mtw-u)); opacity: .6; }
-.mtw-widget .mtw-big + .mtw-trendicon { font-size: calc(13 * var(--mtw-u)); }
-.mtw-widget .mtw-trendicon.mtw-up, .mtw-widget .mtw-trendicon.mtw-down { opacity: .85; }
-
 /* ---------- Taille de la tuile (largeur du contenu, conteneur mtw-body) ---------- */
 /* Tuile étroite : image, espaces et libellés réduits */
 @container (max-width: 380px) {
