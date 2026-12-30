@@ -110,6 +110,13 @@
 .mtw-widget .mtw-tile-value { font-size: calc(15 * var(--mtw-u)); font-weight: bold; overflow-wrap: anywhere; }
 .mtw-widget .mtw-tile-label { font-size: calc(11 * var(--mtw-u)); opacity: .7; overflow-wrap: anywhere; }
 
+/* Saison (option de l'équipement) : carte avec l'image animée de la saison, le nom et les informations (jours écoulés, prochaine saison) */
+.mtw-widget .mtw-season { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(var(--contrast-color, 205, 205, 205), .08); }
+.mtw-widget .mtw-season-art { width: calc(46 * var(--mtw-u)); height: calc(46 * var(--mtw-u)); flex: none; }
+.mtw-widget .mtw-season-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mtw-widget .mtw-season-name { font-size: calc(16 * var(--mtw-u)); font-weight: bold; }
+.mtw-widget .mtw-season-sub { font-size: calc(11 * var(--mtw-u)); opacity: .75; overflow-wrap: anywhere; }
+
 /* ---------- Taille de la tuile (largeur du contenu, conteneur mtw-body) ---------- */
 /* Tuile étroite : image, espaces et libellés réduits */
 @container (max-width: 380px) {

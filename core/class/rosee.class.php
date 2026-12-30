@@ -39,6 +39,9 @@ class rosee extends eqLogic
     // Commandes qui recopient les mesures de la configuration (créées et mises à jour seulement si la case de recopie est cochée)
     const SOURCE_CMDS = array('temperature', 'humidityrel', 'pressure', 'wind');
 
+    // Commandes de la saison (créées et mises à jour seulement si l'option "Créer les commandes de la saison" est cochée)
+    const SEASON_CMDS = array('saison', 'saison_num', 'saison_depuis', 'saison_prochaine', 'saison_prochaine_jours');
+
     // Réglages de l'équipement (configuration) et leur nom lisible
     private static function configLabels()
     {
@@ -240,7 +243,12 @@ class rosee extends eqLogic
     // Commandes à ne pas créer ni mettre à jour : mesures recopiées, sauf si la case de recopie (configuration copySourceCmd) est cochée
     private function getSkippedCmds()
     {
-        return ($this->getConfiguration('copySourceCmd', 0) == 1) ? array() : self::SOURCE_CMDS;
+        $skip = ($this->getConfiguration('copySourceCmd', 0) == 1) ? array() : self::SOURCE_CMDS;
+        // Commandes de la saison : créées et mises à jour seulement si l'option est cochée
+        if ($this->getConfiguration('createSeason', 0) != 1) {
+            $skip = array_merge($skip, self::SEASON_CMDS);
+        }
+        return $skip;
     }
 
     public function preUpdate()
@@ -412,12 +420,26 @@ class rosee extends eqLogic
                 $tiles[] = $item($cmd, $cmd->getName(), $icons[$logicalId] ?? 'fas fa-info-circle');
             }
         }
+        // Saison (option de l'équipement) : nom, numéro (icône du widget), jours écoulés, prochaine saison et jours restants ; affichée si la commande existe et est visible
+        $season = null;
+        $seasonCmd = $this->getCmd(null, 'saison');
+        if (is_object($seasonCmd) && $seasonCmd->getIsVisible() == 1) {
+            // Image animée de la saison (core/template/img/season/<saison>.svg thème clair, <saison>_dark.svg thème sombre)
+            $season = array('ref' => $ref($seasonCmd), 'art' => 'plugins/' . __CLASS__ . '/core/template/img/season/');
+            foreach (array('num' => 'saison_num', 'since' => 'saison_depuis', 'next' => 'saison_prochaine', 'nextDays' => 'saison_prochaine_jours') as $key => $logicalId) {
+                $extraCmd = $this->getCmd(null, $logicalId);
+                if (is_object($extraCmd)) {
+                    $season[$key] = $ref($extraCmd);
+                }
+            }
+        }
         return array(
             'head' => $head,
             // Mesures sur une ligne (icône et valeur), alertes en pastilles, autres résultats en tuiles
             'measures' => $measures,
             'alerts' => $alerts,
             'tiles' => $tiles,
+            'season' => $season,
             'txt' => array(
                 'yes' => __('Oui', __FILE__),
                 'no' => __('Non', __FILE__),
@@ -426,7 +448,10 @@ class rosee extends eqLogic
                 'cold' => __('Froid', __FILE__),
                 'hot' => __('Chaud', __FILE__),
                 'dirs' => __('N,NNE,NE,ENE,E,ESE,SE,SSE,S,SSO,SO,OSO,O,ONO,NO,NNO', __FILE__),
-                'variable' => __('Variable', __FILE__)
+                'variable' => __('Variable', __FILE__),
+                'seasonSince' => __('depuis', __FILE__),
+                'seasonIn' => __('dans', __FILE__),
+                'days' => __('j', __FILE__)
             )
         );
     }
@@ -755,6 +780,18 @@ class rosee extends eqLogic
             self::logAdd('debug', '| :fg-info:───▶︎ ' . $cmds[$logicalId]->getName() . ' ::/fg: ' . $v[$logicalId] . ' ' . $cmds[$logicalId]->getUnite());
         }
         self::logEnd();
+
+        // Saison (option "Créer les commandes de la saison") : commandes mises à jour quel que soit le type de calcul
+        if ($this->getConfiguration('createSeason', 0) == 1) {
+            self::logStart(__('Saison', __FILE__), $this->getName(), 'info');
+            foreach (self::seasonInfo() as $logicalId => $value) {
+                if (isset($cmds[$logicalId])) {
+                    $this->checkAndUpdateCmd($cmds[$logicalId], $value);
+                    self::logLine($cmds[$logicalId]->getName() . ' : ' . $value . ' ' . $cmds[$logicalId]->getUnite());
+                }
+            }
+            self::logEnd();
+        }
     }
 
     /*  ********************** Calculs (fonctions identiques dans les plugins rosee, baro et temperature) *************************** */
@@ -959,6 +996,110 @@ class rosee extends eqLogic
         self::logLine(__('Message', __FILE__) . ' : ' . $td_num . ' ── ' . $td);
         self::logLine(__('Seuil Préalerte', __FILE__) . ' Humidex : ' . $alert_1 . ' ── ' . __('Seuil Alerte Haute', __FILE__) . ' Humidex : ' . $alert_2);
         return array('windchill' => $windchill, 'humidex' => $humidex, 'td' => $td, 'td_num' => $td_num, 'alert_1' => $alert_1, 'alert_2' => $alert_2);
+    }
+
+    /*  ********************** Saison (fonctions identiques dans les plugins rosee, baro et temperature) *************************** */
+    // Saison du jour (hémisphère nord), calculée par les dates astronomiques des équinoxes et solstices :
+    // nom, numéro (0 = printemps, 1 = été, 2 = automne, 3 = hiver), jours écoulés, prochaine saison et jours avant celle-ci.
+    // Algorithme des équinoxes et solstices : Institut de Mécanique Céleste - Bureau des longitudes - Observatoire de Paris
+    // (G. Satre, 1999), adapté en PHP par Diving91 ; phase 1 = mars, 2 = juin, 3 = septembre, 4 = décembre.
+    public static function seasonInfo()
+    {
+        $today = date('Y-m-d');
+        $year = (int) date('Y');
+        $names = array(1 => __('Printemps', __FILE__), 2 => __('Été', __FILE__), 3 => __('Automne', __FILE__), 4 => __('Hiver', __FILE__));
+        // Dates des quatre phases de l'année en cours
+        $phaseDates = array();
+        for ($i = 1; $i <= 4; $i++) {
+            $phaseDates[$i] = self::seasonPhaseDate($year, $i);
+        }
+        // Phase (saison) en cours : avant l'équinoxe de mars ou à partir du solstice de décembre = hiver
+        if ($today < $phaseDates[1] || $today >= $phaseDates[4]) {
+            $phase = 4;
+        } elseif ($today < $phaseDates[2]) {
+            $phase = 1;
+        } elseif ($today < $phaseDates[3]) {
+            $phase = 2;
+        } else {
+            $phase = 3;
+        }
+        // Début de la saison en cours (hiver avant l'équinoxe de mars : solstice de décembre de l'année précédente)
+        $start = ($phaseDates[$phase] > $today) ? self::seasonPhaseDate($year - 1, 4) : $phaseDates[$phase];
+        $daysSince = (int) round((strtotime($today) - strtotime($start)) / 86400);
+        // Prochaine saison (après le solstice de décembre : équinoxe de mars de l'année suivante)
+        $nextPhase = $phase % 4 + 1;
+        $next = self::seasonPhaseDate($year, $nextPhase);
+        if ($next < $today) {
+            $next = self::seasonPhaseDate($year + 1, 1);
+        }
+        $daysBefore = (int) round((strtotime($next) - strtotime($today)) / 86400);
+        return array(
+            'saison' => $names[$phase],
+            'saison_num' => $phase - 1,
+            'saison_depuis' => $daysSince,
+            'saison_prochaine' => $names[$nextPhase],
+            'saison_prochaine_jours' => $daysBefore
+        );
+    }
+
+    // Troncature vers zéro (partie entière signée)
+    private static function seasonTrunc($_x)
+    {
+        return ($_x > 0.0) ? floor($_x) : ceil($_x);
+    }
+
+    // Date (Y-m-d) correspondant à un jour julien
+    private static function seasonJjToDate($_jj)
+    {
+        $z = self::seasonTrunc($_jj + 0.5);
+        $alpha = self::seasonTrunc(($z - 1867216.25) / 36524.25);
+        $a = $z + 1 + $alpha - self::seasonTrunc($alpha / 4);
+        $b = $a + 1524;
+        $c = self::seasonTrunc(($b - 122.1) / 365.25);
+        $d = self::seasonTrunc(365.25 * $c);
+        $e = self::seasonTrunc(($b - $d) / 30.6001);
+        $day = self::seasonTrunc($b - $d - self::seasonTrunc(30.6001 * $e));
+        $month = ($e < 13.5) ? self::seasonTrunc($e - 1) : self::seasonTrunc($e - 13);
+        $yr = ($month >= 3) ? self::seasonTrunc($c - 4716) : self::seasonTrunc($c - 4715);
+        return sprintf('%04d-%02d-%02d', $yr, $month, $day);
+    }
+
+    // Date (Y-m-d) de l'équinoxe ou du solstice de l'année $_year : $_phase 1 = mars, 2 = juin, 3 = septembre, 4 = décembre
+    // (c) Institut de Mécanique Céleste - Bureau des longitudes - Observatoire de Paris
+    private static function seasonPhaseDate($_year, $_phase)
+    {
+        $k = $_year - 2000 - 1;
+        $dk = $k + 0.25 * (3 + $_phase);
+        $t = 0.21451814 + 0.99997862442 * $dk;
+        $t += 0.00642125 * sin(1.580244 + 0.0001621008 * $dk) + 0.0031065 * sin(4.143931 + 6.2829005032 * $dk);
+        $t += 0.00190024 * sin(5.604775 + 6.2829478479 * $dk) + 0.00178801 * sin(3.987335 + 6.2828291282 * $dk);
+        $t += 0.00004981 * sin(1.507976 + 6.283109952 * $dk) + 0.00006264 * sin(5.723365 + 6.283062603 * $dk);
+        $t += 0.00006262 * sin(5.702396 + 6.2827383999 * $dk) + 0.00003833 * sin(7.166906 + 6.2827857489 * $dk);
+        $t += 0.00003616 * sin(5.58175 + 6.2829912245 * $dk) + 0.00003597 * sin(5.591081 + 6.2826670315 * $dk);
+        $t += 0.00003744 * sin(4.3918 + 12.5657883 * $dk) + 0.00001827 * sin(8.3129 + 12.56582984 * $dk);
+        $t += 0.00003482 * sin(8.1219 + 12.56572963 * $dk) - 0.00001327 * sin(-2.1076 + 0.33756278 * $dk);
+        $t -= 0.00000557 * sin(5.549 + 5.753262 * $dk) + 0.00000537 * sin(1.255 + 0.003393 * $dk);
+        $t += 0.00000486 * sin(19.268 + 77.7121103 * $dk) - 0.00000426 * sin(7.675 + 7.8602511 * $dk);
+        $t -= 0.00000385 * sin(2.911 + 0.0005412 * $dk) - 0.00000372 * sin(2.266 + 3.9301258 * $dk);
+        $t -= 0.0000021 * sin(4.785 + 11.5065238 * $dk) + 0.0000019 * sin(6.158 + 1.5774 * $dk);
+        $t += 0.00000204 * sin(0.582 + 0.5296557 * $dk) - 0.00000157 * sin(1.782 + 5.8848012 * $dk);
+        $t += 0.00000137 * sin(-4.265 + 0.3980615 * $dk) - 0.00000124 * sin(3.871 + 5.2236573 * $dk);
+        $t += 0.00000119 * sin(2.145 + 5.5075293 * $dk) + 0.00000144 * sin(0.476 + 0.0261074 * $dk);
+        $t += 0.00000038 * sin(6.45 + 18.848689 * $dk) + 0.00000078 * sin(2.8 + 0.775638 * $dk);
+        $t -= 0.00000051 * sin(3.67 + 11.790375 * $dk) + 0.00000045 * sin(-5.79 + 0.796122 * $dk);
+        $t += 0.00000024 * sin(5.61 + 0.213214 * $dk) + 0.00000043 * sin(7.39 + 10.976868 * $dk);
+        $t -= 0.00000038 * sin(3.1 + 5.486739 * $dk) - 0.00000033 * sin(0.64 + 2.544339 * $dk);
+        $t += 0.00000033 * sin(-4.78 + 5.573024 * $dk) - 0.00000032 * sin(5.33 + 6.069644 * $dk);
+        $t -= 0.00000021 * sin(2.65 + 0.020781 * $dk) - 0.00000021 * sin(5.61 + 2.9424 * $dk);
+        $t += 0.00000019 * sin(-0.93 + 0.000799 * $dk) - 0.00000016 * sin(3.22 + 4.694014 * $dk);
+        $t += 0.00000016 * sin(-3.59 + 0.006829 * $dk) - 0.00000016 * sin(1.96 + 2.146279 * $dk);
+        $t -= 0.00000016 * sin(5.92 + 15.720504 * $dk) + 0.00000115 * sin(23.671 + 83.9950108 * $dk);
+        $t += 0.00000115 * sin(17.845 + 71.4292098 * $dk);
+        $jjd = 2451545 + $t * 365.25;
+        $d = $_year / 100;
+        $tetuj = (32.23 * ($d - 18.3) * ($d - 18.3) - 15) / 86400;
+        $jjd = $jjd - $tetuj + 0.0003472222;
+        return self::seasonJjToDate($jjd);
     }
 }
 

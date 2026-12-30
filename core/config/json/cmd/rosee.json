@@ -226,5 +226,63 @@
             "configuration": {"repeat": true, "historizeRound": 2},
             "rosee": {"calculs": ["temperature"]}
         },
+        {
+            "name": "{{Saison}}",
+            "logicalId": "saison",
+            "type": "info",
+            "subtype": "string",
+            "template": "default",
+            "generic_type": "GENERIC_INFO",
+            "visible": true,
+            "display": {"iconName": true},
+            "configuration": {"repeat": true},
+            "rosee": {"calculs": ["rosee_givre", "rosee", "givre", "humidityabs", "tendance", "temperature"]}
+        },
+        {
+            "name": "{{Saison (numéro)}}",
+            "logicalId": "saison_num",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "generic_type": "GENERIC_INFO",
+            "visible": false,
+            "configuration": {"repeat": true, "min": 0, "max": 3},
+            "rosee": {"calculs": ["rosee_givre", "rosee", "givre", "humidityabs", "tendance", "temperature"]}
+        },
+        {
+            "name": "{{Jours depuis le début de la saison}}",
+            "logicalId": "saison_depuis",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "j",
+            "generic_type": "GENERIC_INFO",
+            "visible": true,
+            "configuration": {"repeat": true},
+            "rosee": {"calculs": ["rosee_givre", "rosee", "givre", "humidityabs", "tendance", "temperature"]}
+        },
+        {
+            "name": "{{Prochaine saison}}",
+            "logicalId": "saison_prochaine",
+            "type": "info",
+            "subtype": "string",
+            "template": "default",
+            "generic_type": "GENERIC_INFO",
+            "visible": true,
+            "configuration": {"repeat": true},
+            "rosee": {"calculs": ["rosee_givre", "rosee", "givre", "humidityabs", "tendance", "temperature"]}
+        },
+        {
+            "name": "{{Jours avant la prochaine saison}}",
+            "logicalId": "saison_prochaine_jours",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "j",
+            "generic_type": "GENERIC_INFO",
+            "visible": true,
+            "configuration": {"repeat": true},
+            "rosee": {"calculs": ["rosee_givre", "rosee", "givre", "humidityabs", "tendance", "temperature"]}
+        },
     ]
 }

@@ -334,6 +334,58 @@
 				});
 				body.appendChild(grid);
 			}
+			// Saison (option "Créer les commandes de la saison") : carte avec l'image animée de la saison, le nom,
+			// les jours écoulés et la prochaine saison. Image et valeurs mises à jour en direct ; image selon le thème.
+			if (d.season) {
+				var seasonNames = ['printemps', 'ete', 'automne', 'hiver'];
+				var card = el('div', 'mtw-season');
+				var art = el('img', 'mtw-season-art');
+				art.alt = '';
+				historyLink(art, d.season.ref);
+				card.appendChild(art);
+				var info = el('div', 'mtw-season-info');
+				var nameEl = el('div', 'mtw-season-name');
+				info.appendChild(nameEl);
+				var sinceEl = el('div', 'mtw-season-sub');
+				info.appendChild(sinceEl);
+				var nextEl = el('div', 'mtw-season-sub');
+				info.appendChild(nextEl);
+				card.appendChild(info);
+				var paintSeason = function() {
+					nameEl.textContent = get(d.season.ref);
+					var num = d.season.num ? parseInt(get(d.season.num), 10) : -1;
+					if (num >= 0 && num <= 3) {
+						art.style.display = '';
+						art.src = d.season.art + seasonNames[num] + (dark() ? '_dark.svg' : '.svg');
+					} else {
+						art.style.display = 'none';
+					}
+					var since = d.season.since ? get(d.season.since) : '';
+					sinceEl.textContent = (since !== '') ? (T.seasonSince + ' ' + since + ' ' + T.days) : '';
+				};
+				var paintNext = function() {
+					var next = d.season.next ? get(d.season.next) : '';
+					var days = d.season.nextDays ? get(d.season.nextDays) : '';
+					var parts = [];
+					if (next !== '') parts.push(next);
+					if (days !== '') parts.push(T.seasonIn + ' ' + days + ' ' + T.days);
+					nextEl.textContent = parts.join(' ');
+				};
+				paintSeason();
+				paintNext();
+				watch(d.season.ref, paintSeason);
+				if (d.season.num) watch(d.season.num, paintSeason);
+				if (d.season.since) watch(d.season.since, paintSeason);
+				if (d.season.next) watch(d.season.next, paintNext);
+				if (d.season.nextDays) watch(d.season.nextDays, paintNext);
+				if (window.MutationObserver) {
+					new MutationObserver(function() {
+						if (!document.body.contains(root)) return;
+						paintSeason();
+					}).observe(document.body, {attributes: true, attributeFilter: ['data-theme']});
+				}
+				body.appendChild(card);
+			}
 		})();
 	</script>
 </div>
