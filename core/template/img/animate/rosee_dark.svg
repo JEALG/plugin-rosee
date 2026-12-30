@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<style>
+@keyframes bead{0%{transform:translate(0,0) scale(.2);opacity:0}25%{transform:translate(0,0) scale(1);opacity:1}60%{transform:translate(3px,2px) scale(1);opacity:1}88%{transform:translate(6px,22px) scale(.85);opacity:0}100%{opacity:0}}
+.bead{transform-box:fill-box;transform-origin:center;animation:bead 3.2s ease-in infinite}
+@keyframes tw{0%,100%{opacity:.15}50%{opacity:1}}
+.tw{animation:tw 2.4s ease-in-out infinite}
+</style>
+<path d="M6 52 C16 30 40 22 58 30 C48 48 26 58 6 52 Z" fill="#93d67f" stroke="#5fae4d" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 51 C24 44 40 36 56 31 M22 46 L24 38 M34 41 L37 32 M30 43 L26 50" fill="none" stroke="#5fae4d" stroke-width="1.4" stroke-linecap="round"/><circle class="tw" cx="20" cy="42" r="2" fill="#9fcbf2"/><circle class="tw" style="animation-delay:1.2s" cx="30" cy="36" r="1.6" fill="#9fcbf2"/><g transform="translate(44 22) scale(0.9)"><g class="bead"><path d="M0 -11 C0 -11 -7.5 -1.5 -7.5 3.5 A7.5 7.5 0 0 0 7.5 3.5 C7.5 -1.5 0 -11 0 -11 Z" fill="#9fcbf2" stroke="#6fa8dc" stroke-width="1.55556" stroke-linejoin="round"/><path d="M-3.5 2.5 A4 4 0 0 0 -1 6.5" fill="none" stroke="#ffffff" stroke-width="1.55556" stroke-linecap="round" opacity=".7"/></g></g></svg>

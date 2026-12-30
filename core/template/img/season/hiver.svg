@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<style>
+@keyframes hspin{to{transform:rotate(360deg)}}
+.hflake{transform-box:fill-box;transform-origin:center;animation:hspin 16s linear infinite}
+@keyframes hsnow{0%{transform:translateY(-6px);opacity:0}15%{opacity:1}100%{transform:translateY(44px);opacity:0}}
+.hs{transform-box:fill-box;transform-origin:center;animation:hsnow 4s linear infinite}
+</style>
+<g class="hflake" fill="none" stroke="#7fc3ec" stroke-width="2.6" stroke-linecap="round">
+<g>
+<line x1="32" y1="18" x2="32" y2="46"/>
+<line x1="32" y1="23" x2="27" y2="19"/><line x1="32" y1="23" x2="37" y2="19"/>
+<line x1="32" y1="41" x2="27" y2="45"/><line x1="32" y1="41" x2="37" y2="45"/>
+</g>
+<g transform="rotate(60 32 32)">
+<line x1="32" y1="18" x2="32" y2="46"/>
+<line x1="32" y1="23" x2="27" y2="19"/><line x1="32" y1="23" x2="37" y2="19"/>
+<line x1="32" y1="41" x2="27" y2="45"/><line x1="32" y1="41" x2="37" y2="45"/>
+</g>
+<g transform="rotate(120 32 32)">
+<line x1="32" y1="18" x2="32" y2="46"/>
+<line x1="32" y1="23" x2="27" y2="19"/><line x1="32" y1="23" x2="37" y2="19"/>
+<line x1="32" y1="41" x2="27" y2="45"/><line x1="32" y1="41" x2="37" y2="45"/>
+</g>
+</g>
+<circle class="hs" cx="14" cy="10" r="2.2" fill="#bfe3f7"/>
+<circle class="hs" style="animation-delay:1.3s" cx="50" cy="10" r="1.8" fill="#bfe3f7"/>
+<circle class="hs" style="animation-delay:2.5s" cx="32" cy="7" r="1.6" fill="#bfe3f7"/>
+</svg>

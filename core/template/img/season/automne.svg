@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<style>
+@keyframes asway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.abranch{transform-box:view-box;transform-origin:8px 9px;animation:asway 5s ease-in-out infinite}
+@keyframes afall1{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate(-8px,40px) rotate(160deg);opacity:0}}
+@keyframes afall2{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate(11px,42px) rotate(-150deg);opacity:0}}
+@keyframes afall3{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate(-2px,44px) rotate(200deg);opacity:0}}
+.al1{transform-box:fill-box;transform-origin:center;animation:afall1 4.6s ease-in infinite}
+.al2{transform-box:fill-box;transform-origin:center;animation:afall2 5.4s ease-in infinite;animation-delay:1.6s}
+.al3{transform-box:fill-box;transform-origin:center;animation:afall3 5s ease-in infinite;animation-delay:3s}
+</style>
+<path class="abranch" d="M6 9 C18 12 30 10 42 16" fill="none" stroke="#8a5a2b" stroke-width="2.4" stroke-linecap="round"/>
+<g class="al1"><path d="M40 16 c5 -5 12 -3 12 -3 c0 0 2 7 -3 12 c-5 5 -12 3 -12 3 c0 0 -2 -7 3 -12 Z" fill="#e8822e" stroke="#b85c18" stroke-width="1" stroke-linejoin="round"/></g>
+<g class="al2"><path d="M22 14 c4 -4 10 -2 10 -2 c0 0 2 6 -2 10 c-4 4 -10 2 -10 2 c0 0 -2 -6 2 -10 Z" fill="#d6a12b" stroke="#a9781a" stroke-width="1" stroke-linejoin="round"/></g>
+<g class="al3"><path d="M31 20 c4 -4 10 -2 10 -2 c0 0 2 6 -2 10 c-4 4 -10 2 -10 2 c0 0 -2 -6 2 -10 Z" fill="#cf6a28" stroke="#9e4e16" stroke-width="1" stroke-linejoin="round"/></g>
+</svg>

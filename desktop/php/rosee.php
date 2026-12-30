@@ -85,7 +85,6 @@ $eqLogics = eqLogic::byType($plugin->getId());
                         echo '<img src="' . $plugin->getPathImgIcon() . '"/>';
                     }
                     echo '<br>';
-                    echo '<br>';
                     echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';
                     echo '<span class="hiddenAsCard displayTableRight hidden">';
                     echo '<span class="label" title="{{Type de Calcul}}">' . $eqLogic->getConfiguration('type_calcul')  .  '</span>';
@@ -229,6 +228,22 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                     </select>
                                 </div>
                             </div>
+                            <div class="form-group">
+                                <label class="col-sm-4 control-label">{{Recopie des mesures}}
+                                    <sup><i class="fas fa-question-circle" title="{{Cocher pour recopier les mesures choisies ci-dessous (température, humidité, pression, vitesse du vent) dans des commandes info de l'équipement. Décoché : ces commandes ne sont pas créées, et celles déjà créées ne sont plus mises à jour (elles peuvent être supprimées).}}"></i></sup>
+                                </label>
+                                <div class="col-sm-6">
+                                    <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="copySourceCmd">{{Recopier les données des paramètres dans les commandes}}</label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-4 control-label">{{Saison}}
+                                    <sup><i class="fas fa-question-circle" title="{{Cocher pour créer les commandes de la saison (saison en cours, numéro pour l'icône, jours écoulés, prochaine saison et jours restants), calculées par les dates astronomiques des équinoxes et solstices (hémisphère nord). Décoché : ces commandes ne sont pas créées, et celles déjà créées ne sont plus mises à jour (elles peuvent être supprimées).}}"></i></sup>
+                                </label>
+                                <div class="col-sm-6">
+                                    <label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="createSeason">{{Créer les commandes de la saison}}</label>
+                                </div>
+                            </div>
                             <div id="temperature" class="form-group" style="display:none">
                                 <label class="col-md-4 control-label">{{Température}}
                                     <sup><i class="fas fa-question-circle" title="{{(°C) Température}}"></i></sup>
@@ -241,6 +256,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="temperature"></span></div>
                             </div>
                             <div id="temperature_offset" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Offset Température}}
@@ -262,6 +278,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="humidite"></span></div>
                             </div>
                             <div id="pressure" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Pression Atmosphérique}}
@@ -275,6 +292,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="pression"></span></div>
                             </div>
                             <div id="wind" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Vitesse du Vent}}
@@ -288,10 +306,11 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                         </span>
                                     </div>
                                 </div>
+                                <div class="col-sm-2"><span class="roseeValue" data-key="wind"></span></div>
                             </div>
                             <div id="DPR" class="form-group" style="display:none">
                                 <label class="col-sm-4 control-label">{{Seuil de l'Alerte Rosée}}
-                                    <sup><i class="fas fa-question-circle" title="{{(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°) A ajuster en fonction des observations locales.}}"></i></sup>
+                                    <sup><i class="fas fa-question-circle" title="{{(°C) Seuil de déclenchement de l'alerte rosée, 2°C par défaut (dépression du point de rosée T°-Tr°). À ajuster en fonction des observations locales.}}"></i></sup>
                                 </label>
                                 <div class="col-md-2">
                                     <input type="number" step="0.1" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="DPR" placeholder="2">
@@ -321,6 +340,26 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                     <input type="number" step="0.1" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="SEUIL" value="40" placeholder="{{40}}">
                                 </div>
                             </div>
+                            <!-- Paramètres utilisés uniquement par le widget (pas par les calculs) -->
+                            <div id="wind_dir" class="widgetParams" style="display:none">
+                                <legend><i class="fas fa-desktop"></i> {{Paramètres supplémentaires pour le widget}}
+                                    <sup><i class="fas fa-question-circle" title="{{Utilisés uniquement par le widget, pas par les calculs}}"></i></sup>
+                                </legend>
+                                <div class="form-group">
+                                    <label class="col-sm-4 control-label">{{Direction du Vent}}
+                                        <sup><i class="fas fa-question-circle" title="{{(°) Direction d'où vient le vent (0 à 360° ou N, NE, E...). Facultatif : sert uniquement au widget (boussole), pas aux calculs.}}"></i></sup>
+                                    </label>
+                                    <div class="col-sm-6">
+                                        <div class="input-group">
+                                            <input type="text" class="eqLogicAttr form-control roundedLeft" data-l1key="configuration" data-l2key="wind_dir" placeholder="{{Direction du Vent}}">
+                                            <span class="input-group-btn">
+                                                <a class="btn btn-default listCmdInfoAny roundedRight" title="{{Rechercher une commande}}"><i class="fas fa-list-alt"></i></a>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-2"><span class="roseeValue" data-key="wind_dir"></span></div>
+                                </div>
+                            </div>
                         </div>
 
 
@@ -334,6 +373,78 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                     <img src="core/img/no_image.gif" data-original=".png" id="img_device" style="width:120px;" />
                                 </div>
                             </div>
+                            <legend><i class="fas fa-cloud-download-alt"></i> {{Récupérer les infos météo}}
+                                <sup><i class="fas fa-question-circle" title="{{Choisir un équipement des plugins Metar, Météo, weatherForecast ou Netatmo : une source est alors proposée pour chaque mesure, modifiable (une mesure peut venir d'une autre source, par exemple la vitesse et la direction du vent). Cliquer sur Valider pour remplir les champs de la configuration, qui restent modifiables. Une pression en Pa n'est pas reprise.}}"></i></sup>
+                            </legend>
+                            <!-- Récupérer les infos météo : une source par mesure parmi les équipements Metar, Météo, weatherForecast et les sondes Netatmo -->
+                            <?php
+                            $meteoFields = array('temperature', 'humidite', 'pression', 'wind', 'wind_dir');
+                            // Netatmo : un équipement par module, sonde proposée en premier : module extérieur (température, humidité), base (pression), anémomètre (vent)
+                            $meteoSources = array(
+                                'Metar_infos' => array('label' => 'Metar', 'cmds' => array('temperature' => 'temperature', 'humidite' => 'humidite', 'pression' => 'pression', 'wind' => 'wind_speed', 'wind_dir' => 'wind_direction_degre')),
+                                'weather' => array('label' => '{{Météo}}', 'cmds' => array('temperature' => 'temperature', 'humidite' => 'humidity', 'pression' => 'pressure', 'wind' => 'wind_speed', 'wind_dir' => 'wind_direction')),
+                                'weatherForecast' => array('label' => 'weatherForecast', 'cmds' => array('temperature' => 'temperature', 'humidite' => 'humidity', 'pression' => 'pressure', 'wind' => 'wind_speed', 'wind_dir' => 'wind_direction')),
+                                'netatmo' => array('label' => 'Netatmo', 'cmds' => array('temperature' => 'temperature', 'humidite' => 'humidity', 'pression' => 'pressure', 'wind' => 'windstrength', 'wind_dir' => 'windangle'),
+                                    'order' => array('temperature' => array('NAModule1', 'NAModule4', 'NAMain'), 'humidite' => array('NAModule1', 'NAModule4', 'NAMain'), 'pression' => array('NAMain'), 'wind' => array('NAModule2'), 'wind_dir' => array('NAModule2'))),
+                            );
+                            $meteoCandidates = array();
+                            $meteoOptions = '';
+                            $meteoGroupIndex = 0;
+                            $meteoNetatmo = false;
+                            foreach ($meteoSources as $meteoType => $meteoSource) {
+                                $meteoGroupIndex++;
+                                if (!class_exists($meteoType)) continue;
+                                $meteoGroup = '';
+                                foreach (eqLogic::byType($meteoType) as $meteoEq) {
+                                    // Netatmo : modules météo uniquement (pas les thermostats ni les caméras)
+                                    if ($meteoType == 'netatmo' && $meteoEq->getConfiguration('type') != 'weather') continue;
+                                    $meteoFound = false;
+                                    $meteoSkip = false;
+                                    foreach ($meteoSource['cmds'] as $meteoKey => $meteoLogicalId) {
+                                        if (!in_array($meteoKey, $meteoFields)) continue;
+                                        $meteoCmd = cmd::byEqLogicIdAndLogicalId($meteoEq->getId(), $meteoLogicalId);
+                                        if (!is_object($meteoCmd) || $meteoCmd->getType() != 'info') continue;
+                                        // Pression : contrôle sur la valeur (l'unité affichée par certains plugins est fausse), une valeur en Pa (> 2000) n'est pas reprise
+                                        if ($meteoKey == 'pression') {
+                                            $meteoValue = $meteoCmd->execCmd();
+                                            if (is_numeric($meteoValue) && $meteoValue > 2000) {
+                                                $meteoSkip = true;
+                                                continue;
+                                            }
+                                        }
+                                        $meteoRank = isset($meteoSource['order']) ? array_search($meteoEq->getConfiguration('device'), $meteoSource['order'][$meteoKey]) : 0;
+                                        $meteoCandidates[$meteoKey][] = array('cmd' => '#' . $meteoCmd->getHumanName() . '#', 'name' => $meteoEq->getHumanName(), 'group' => $meteoSource['label'], 'eq' => ($meteoType == 'netatmo') ? 'netatmo' : (string) $meteoEq->getId(), 'sort' => array($meteoGroupIndex, ($meteoRank === false) ? 99 : $meteoRank, $meteoEq->getHumanName()));
+                                        $meteoFound = true;
+                                        if ($meteoType == 'netatmo') $meteoNetatmo = true;
+                                    }
+                                    if ($meteoType == 'netatmo' || (!$meteoFound && !$meteoSkip)) continue;
+                                    $meteoGroup .= '<option value="' . $meteoEq->getId() . '" data-skip="' . ($meteoSkip ? 'pression' : '') . '">' . htmlspecialchars($meteoEq->getHumanName(), ENT_QUOTES) . '</option>';
+                                }
+                                if ($meteoType == 'netatmo' && $meteoNetatmo) {
+                                    $meteoGroup = '<option value="netatmo" data-skip="">{{Netatmo : choisir les sondes}}</option>';
+                                }
+                                if ($meteoGroup != '') {
+                                    $meteoOptions .= '<optgroup label="' . $meteoSource['label'] . '">' . $meteoGroup . '</optgroup>';
+                                }
+                            }
+                            foreach ($meteoCandidates as &$meteoList) {
+                                usort($meteoList, function ($a, $b) {
+                                    return $a['sort'] <=> $b['sort'];
+                                });
+                            }
+                            unset($meteoList);
+                            ?>
+                            <div class="form-group">
+                                <label class="col-sm-4 control-label">{{Source}}</label>
+                                <div class="col-sm-7">
+                                    <select class="form-control meteoSourceSelect"<?php echo ($meteoOptions == '') ? ' disabled' : ''; ?>>
+                                        <option value=""><?php echo ($meteoOptions == '') ? '{{Aucun équipement Metar, Météo, weatherForecast ou Netatmo}}' : '{{Choisir un équipement}}'; ?></option>
+                                        <?php echo $meteoOptions; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <!-- Une source par mesure et bouton Valider (construits par le JS) -->
+                            <div class="meteoSondes" style="display:none" data-sondes="<?php echo htmlspecialchars(json_encode($meteoCandidates, JSON_UNESCAPED_UNICODE), ENT_QUOTES); ?>"></div>
                         </div>
                     </fieldset>
                 </form>
