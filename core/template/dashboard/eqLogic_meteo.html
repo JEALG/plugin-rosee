@@ -54,6 +54,18 @@
 			try { d = JSON.parse(root.querySelector('.mtw-data').getAttribute('data-meteo') || '{}'); } catch (e) { return; }
 			var T = d.txt || {};
 			var body = root.querySelector('.mtw-body');
+			// Adaptation à la largeur réelle de la tuile : sur le dashboard, le core redimensionne .eqLogic en direct (jQuery UI),
+			// mais les container queries CSS ne suivent pas dans ce contexte. On mesure la largeur du contenu et on pilote
+			// --mtw-w (toutes les tailles en dépendent) + les classes .mtw-narrow / .mtw-xnarrow (anciens @container 380/280).
+			var mtwFit = function() {
+				var w = body.clientWidth;
+				if (!w) return;
+				body.style.setProperty('--mtw-w', w + 'px');
+				root.classList.toggle('mtw-narrow', w <= 380);
+				root.classList.toggle('mtw-xnarrow', w <= 280);
+			};
+			mtwFit();
+			if (window.ResizeObserver) new ResizeObserver(mtwFit).observe(body);
 			var el = function(tag, css, text) {
 				var node = document.createElement(tag);
 				if (css) node.className = css;

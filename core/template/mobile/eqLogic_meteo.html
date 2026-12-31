@@ -53,6 +53,17 @@
 			try { d = JSON.parse(root.querySelector('.mtw-data').getAttribute('data-meteo') || '{}'); } catch (e) { return; }
 			var T = d.txt || {};
 			var body = root.querySelector('.mtw-body');
+			// Adaptation à la largeur réelle : on mesure la largeur du contenu et on pilote --mtw-w (toutes les tailles en
+			// dépendent) + les classes .mtw-narrow / .mtw-xnarrow (anciens @container 380/280), sans dépendre des container queries.
+			var mtwFit = function() {
+				var w = body.clientWidth;
+				if (!w) return;
+				body.style.setProperty('--mtw-w', w + 'px');
+				root.classList.toggle('mtw-narrow', w <= 380);
+				root.classList.toggle('mtw-xnarrow', w <= 280);
+			};
+			mtwFit();
+			if (window.ResizeObserver) new ResizeObserver(mtwFit).observe(body);
 			var el = function(tag, css, text) {
 				var node = document.createElement(tag);
 				if (css) node.className = css;
