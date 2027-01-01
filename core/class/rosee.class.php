@@ -330,9 +330,10 @@ class rosee extends eqLogic
             $cmd = cmd::byId(str_replace('#', '', (string) $this->getConfiguration($key)));
             if (is_object($cmd)) {
                 $measure = $item($cmd, $labels[$key], $source[0]);
-                // Pression annoncée en Pa mais valeur en hPa (plugins Netatmo, Météo) : unité hPa affichée
-                if ($key == 'pression' && $measure['unit'] == 'Pa' && is_numeric($cmd->execCmd()) && $cmd->execCmd() < 2000) {
+                // Pression : affichée et calculée en hPa. Une valeur en Pa (> 2000) est convertie en hPa (drapeau paToHpa, appliqué dans le widget) ; Netatmo/Météo annoncent Pa mais renvoient déjà des hPa (< 2000) : inchangées.
+                if ($key == 'pression') {
                     $measure['unit'] = 'hPa';
+                    $measure['paToHpa'] = true;
                 }
                 // Direction du vent (facultative, uniquement pour le widget) : boussole à la place de l'icône du vent
                 $dirCmd = ($key == 'wind') ? cmd::byId(str_replace('#', '', (string) $this->getConfiguration('wind_dir'))) : null;
@@ -610,6 +611,11 @@ class rosee extends eqLogic
         }
         if (!is_numeric($value)) {
             throw new Exception(__('La valeur :', __FILE__) . ' ' . $_label . ' (' . $_cmd->getName() . ') ' . __('pour l\'équipement', __FILE__) . ' [' . $this->getName() . '] ' . __('doit être un nombre', __FILE__) . ' : ' . $value);
+        }
+        // Pression : le calcul attend des hPa. Une valeur en Pa (> 2000 ; aucune pression atmosphérique réaliste ne dépasse ~1100 hPa) est convertie en hPa.
+        // Netatmo/Météo annoncent l'unité Pa mais renvoient déjà des hPa (valeur < 2000) : pas de conversion.
+        if ($_key == 'pression' && (float) $value > 2000) {
+            $value = (float) $value / 100;
         }
         self::logLine($_label . ' (' . $_cmd->getName() . ') : ' . $value . ' ' . ($_unit !== '' ? $_unit : $_cmd->getUnite()));
         $this->checkSourceDate($_key, $_label, $_cmd);
