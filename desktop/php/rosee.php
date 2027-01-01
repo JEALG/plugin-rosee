@@ -374,7 +374,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                 </div>
                             </div>
                             <legend><i class="fas fa-cloud-download-alt"></i> {{Récupérer les infos météo}}
-                                <sup><i class="fas fa-question-circle" title="{{Choisir un équipement des plugins Metar, Météo, weatherForecast ou Netatmo : une source est alors proposée pour chaque mesure, modifiable (une mesure peut venir d'une autre source, par exemple la vitesse et la direction du vent). Cliquer sur Valider pour remplir les champs de la configuration, qui restent modifiables. Une pression en Pa n'est pas reprise.}}"></i></sup>
+                                <sup><i class="fas fa-question-circle" title="{{Choisir un équipement des plugins Metar, Météo, weatherForecast ou Netatmo : une source est alors proposée pour chaque mesure, modifiable (une mesure peut venir d'une autre source, par exemple la vitesse et la direction du vent). Cliquer sur Valider pour remplir les champs de la configuration, qui restent modifiables. Une pression en Pa est automatiquement convertie en hPa.}}"></i></sup>
                             </legend>
                             <!-- Récupérer les infos météo : une source par mesure parmi les équipements Metar, Météo, weatherForecast et les sondes Netatmo -->
                             <?php
@@ -399,29 +399,21 @@ $eqLogics = eqLogic::byType($plugin->getId());
                                     // Netatmo : modules météo uniquement (pas les thermostats ni les caméras)
                                     if ($meteoType == 'netatmo' && $meteoEq->getConfiguration('type') != 'weather') continue;
                                     $meteoFound = false;
-                                    $meteoSkip = false;
                                     foreach ($meteoSource['cmds'] as $meteoKey => $meteoLogicalId) {
                                         if (!in_array($meteoKey, $meteoFields)) continue;
                                         $meteoCmd = cmd::byEqLogicIdAndLogicalId($meteoEq->getId(), $meteoLogicalId);
                                         if (!is_object($meteoCmd) || $meteoCmd->getType() != 'info') continue;
-                                        // Pression : contrôle sur la valeur (l'unité affichée par certains plugins est fausse), une valeur en Pa (> 2000) n'est pas reprise
-                                        if ($meteoKey == 'pression') {
-                                            $meteoValue = $meteoCmd->execCmd();
-                                            if (is_numeric($meteoValue) && $meteoValue > 2000) {
-                                                $meteoSkip = true;
-                                                continue;
-                                            }
-                                        }
+                                        // Pression : proposée même en Pa ; la conversion Pa -> hPa est faite à l'usage (widget et calcul).
                                         $meteoRank = isset($meteoSource['order']) ? array_search($meteoEq->getConfiguration('device'), $meteoSource['order'][$meteoKey]) : 0;
                                         $meteoCandidates[$meteoKey][] = array('cmd' => '#' . $meteoCmd->getHumanName() . '#', 'name' => $meteoEq->getHumanName(), 'group' => $meteoSource['label'], 'eq' => ($meteoType == 'netatmo') ? 'netatmo' : (string) $meteoEq->getId(), 'sort' => array($meteoGroupIndex, ($meteoRank === false) ? 99 : $meteoRank, $meteoEq->getHumanName()));
                                         $meteoFound = true;
                                         if ($meteoType == 'netatmo') $meteoNetatmo = true;
                                     }
-                                    if ($meteoType == 'netatmo' || (!$meteoFound && !$meteoSkip)) continue;
-                                    $meteoGroup .= '<option value="' . $meteoEq->getId() . '" data-skip="' . ($meteoSkip ? 'pression' : '') . '">' . htmlspecialchars($meteoEq->getHumanName(), ENT_QUOTES) . '</option>';
+                                    if ($meteoType == 'netatmo' || !$meteoFound) continue;
+                                    $meteoGroup .= '<option value="' . $meteoEq->getId() . '">' . htmlspecialchars($meteoEq->getHumanName(), ENT_QUOTES) . '</option>';
                                 }
                                 if ($meteoType == 'netatmo' && $meteoNetatmo) {
-                                    $meteoGroup = '<option value="netatmo" data-skip="">{{Netatmo : choisir les sondes}}</option>';
+                                    $meteoGroup = '<option value="netatmo">{{Netatmo : choisir les sondes}}</option>';
                                 }
                                 if ($meteoGroup != '') {
                                     $meteoOptions .= '<optgroup label="' . $meteoSource['label'] . '">' . $meteoGroup . '</optgroup>';

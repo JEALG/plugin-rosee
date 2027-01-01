@@ -150,10 +150,7 @@ $('#div_pageContainer').off('click', '.bt_meteoSourceFill').on('click', '.bt_met
 	});
 	roseeShowValues();
 	var message = '{{Champs remplis}} : ' + count;
-	if (option.attr('data-skip')) {
-		message += '. {{La pression de cet équipement est en Pa : non reprise, choisir une commande en hPa}}';
-	}
-	jeedomUtils.showAlert({message: message, level: option.attr('data-skip') ? 'warning' : 'success'});
+	jeedomUtils.showAlert({message: message, level: 'success'});
 });
 
 // Chargement de l'équipement (appelé par le core une fois les champs remplis)
